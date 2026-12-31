@@ -220,22 +220,36 @@ function handleGetSlots_(params) {
   }
   var specialistPref = String(params.specialist || 'Cualquiera').trim();
   var durationMin = Math.max(15, Math.min(480, toNumber_(params.duration, 60)));
+  var party = toNumber_(params.party, 1);
 
   var ss = getSpreadsheet_();
   var availRows = readSheetObjects_(ss.getSheetByName('Disponibilidad'));
   var bufferMin = getBufferMin_(availRows);
   var bookings = readSheetObjects_(ss.getSheetByName('Citas'));
 
-  var result = computeAvailableSlots_(dateStr, specialistPref, durationMin, bufferMin, availRows, bookings, true);
+  var slots;
+  if (party === 2) {
+    var dur2 = Math.max(15, Math.min(480, toNumber_(params.duration2, durationMin)));
+    var res1 = computeAvailableSlots_(dateStr, SPECIALISTS[0], durationMin, bufferMin, availRows, bookings, true);
+    var res2 = computeAvailableSlots_(dateStr, SPECIALISTS[1], dur2, bufferMin, availRows, bookings, true);
+    var map2 = {};
+    res2.slots.forEach(function (s) { map2[s.time] = true; });
+    slots = res1.slots.filter(function (s) { return map2[s.time]; }).map(function (s) {
+      return { time: s.time, specialists: SPECIALISTS.slice() };
+    });
+  } else {
+    slots = computeAvailableSlots_(dateStr, specialistPref, durationMin, bufferMin, availRows, bookings, true).slots;
+  }
 
   // Devolver exclusivamente horarios libres — cero datos personales
   return {
     ok: true,
     date: dateStr,
-    specialist: specialistPref,
+    specialist: party === 2 ? 'Pareja' : specialistPref,
+    party: party,
     duration_min: durationMin,
     buffer_min: bufferMin,
-    slots: result.slots
+    slots: slots
   };
 }
 
@@ -355,6 +369,38 @@ function handleAdminSync_() {
   };
 }
 
+function summarizeServices_(srvMap, ids, fallbackSummary) {
+  var totalDuration = 0;
+  var subtotal = 0;
+  var summaryParts = [];
+  var hasUnpriced = false;
+
+  ids.forEach(function (id) {
+    var srv = srvMap[id];
+    if (!srv) return;
+    var dur = toNumber_(srv.duration_min, 0);
+    totalDuration += (dur > 0 ? dur : 60);
+    var pr = toNumber_(srv.price, 0);
+    if (pr <= 0) hasUnpriced = true;
+    subtotal += pr;
+    summaryParts.push(srv.title);
+  });
+
+  if (totalDuration <= 0) totalDuration = 60;
+  return {
+    totalDuration: totalDuration,
+    subtotal: subtotal,
+    servicesSummary: summaryParts.length ? summaryParts.join(' + ') : (fallbackSummary || 'Servicio personalizado'),
+    hasUnpriced: hasUnpriced
+  };
+}
+
+function parseIdList_(raw) {
+  return Array.isArray(raw)
+    ? raw.map(function (x) { return String(x).trim(); }).filter(Boolean)
+    : String(raw || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+}
+
 function handleCreateBooking_(payload, origen, forceSlot) {
   var customerName = String(payload.customer_name || '').trim();
   var phone = normalizePhone_(payload.phone);
@@ -363,9 +409,8 @@ function handleCreateBooking_(payload, origen, forceSlot) {
   var isConsultSlot = (rawStart === 'CONSULTAR');
   var startTime = isConsultSlot ? 'CONSULTAR' : normTime_(rawStart);
   var specialistPref = String(payload.specialist || 'Cualquiera').trim();
-  var serviceIds = Array.isArray(payload.service_ids)
-    ? payload.service_ids.map(function (x) { return String(x).trim(); }).filter(Boolean)
-    : String(payload.service_ids || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  var isCouple = Number(payload.party) === 2;
+  var serviceIds = parseIdList_(payload.service_ids);
 
   if (!customerName) throw new Error('VALIDATION_ERROR: Ingresa tu nombre');
   if (!phone || phone.length < 7) throw new Error('VALIDATION_ERROR: Ingresa un número de WhatsApp válido');
@@ -387,39 +432,112 @@ function handleCreateBooking_(payload, origen, forceSlot) {
     var srvMap = {};
     services.forEach(function (s) { srvMap[String(s.id)] = s; });
 
-    var totalDuration = 0;
-    var subtotal = 0;
-    var summaryParts = [];
-    var hasUnpriced = false;
-
-    serviceIds.forEach(function (id) {
-      var srv = srvMap[id];
-      if (!srv) return;
-      var dur = toNumber_(srv.duration_min, 0);
-      totalDuration += (dur > 0 ? dur : 60);
-      var pr = toNumber_(srv.price, 0);
-      if (pr <= 0) hasUnpriced = true;
-      subtotal += pr;
-      summaryParts.push(srv.title);
-    });
+    var s1 = summarizeServices_(srvMap, serviceIds, String(payload.custom_summary || 'Servicio personalizado'));
+    var totalDuration = s1.totalDuration;
+    var subtotal = s1.subtotal;
+    var hasUnpriced = s1.hasUnpriced;
+    var servicesSummary = s1.servicesSummary;
 
     if (payload.custom_duration_min) {
-      totalDuration = Math.max(15, toNumber_(payload.custom_duration_min, totalDuration || 60));
+      totalDuration = Math.max(15, toNumber_(payload.custom_duration_min, totalDuration));
     }
-    if (totalDuration <= 0) totalDuration = 60;
     if (payload.custom_subtotal !== undefined && payload.custom_subtotal !== null && payload.custom_subtotal !== '') {
       subtotal = Math.max(0, toNumber_(payload.custom_subtotal, subtotal));
     }
-    var servicesSummary = summaryParts.length ? summaryParts.join(' + ') : String(payload.custom_summary || 'Servicio personalizado');
-    var addonsSummary = String(payload.addons_summary || '').trim();
 
+    var addonsSummary = String(payload.addons_summary || '').trim();
     var availRows = readSheetObjects_(availSheet);
     var bufferMin = getBufferMin_(availRows);
     var existingBookings = readSheetObjects_(citaSheet);
+    var enforceLead = (origen === 'Web_Cliente');
+    var now = new Date();
+    var baseBookingId = generateBookingId_(now);
+
+    if (isCouple) {
+      var serviceIds2 = parseIdList_(payload.service_ids_2);
+      if (!serviceIds2.length) serviceIds2 = serviceIds.slice();
+      var s2 = summarizeServices_(srvMap, serviceIds2, servicesSummary);
+      var partnerName = String(payload.partner_name || (customerName + ' (Acompañante)')).trim();
+
+      var spec1 = SPECIALISTS[0];
+      var spec2 = SPECIALISTS[1];
+      if (!forceSlot && !isConsultSlot) {
+        var c1 = computeAvailableSlots_(dateStr, spec1, totalDuration, bufferMin, availRows, existingBookings, enforceLead);
+        var c2 = computeAvailableSlots_(dateStr, spec2, s2.totalDuration, bufferMin, availRows, existingBookings, enforceLead);
+        var has1 = c1.slots.some(function (x) { return x.time === startTime; });
+        var has2 = c2.slots.some(function (x) { return x.time === startTime; });
+        if (!has1 || !has2) {
+          return {
+            ok: false,
+            error: 'SLOT_UNAVAILABLE',
+            message: 'Ese horario ya no tiene espacio simultáneo para 2 personas. Elige otro horario.'
+          };
+        }
+      }
+
+      var end1 = isConsultSlot ? 'CONSULTAR' : minToTime_(timeToMin_(startTime) + totalDuration);
+      var end2 = isConsultSlot ? 'CONSULTAR' : minToTime_(timeToMin_(startTime) + s2.totalDuration);
+      var adv1 = round2_(subtotal * 0.5);
+      var adv2 = round2_(s2.subtotal * 0.5);
+      var combSub = round2_(subtotal + s2.subtotal);
+      var combAdv = round2_(combSub * 0.5);
+      var combRem = round2_(combSub - combAdv);
+      var coupleStatus = (isConsultSlot || combAdv <= 0) ? 'Nueva' : 'Esperando anticipo 50%';
+      var coupleNote = String(payload.notes || '').trim();
+      coupleNote = (coupleNote ? coupleNote + ' | ' : '') + '[Cita simultánea 2 personas · Grupo ' + baseBookingId + ']' +
+        (isConsultSlot ? ' [Solicitud de horario a consultar]' : '');
+
+      var evt1 = String(payload.event_id || ('evt_' + baseBookingId + '_A'));
+      var evt2 = 'evt_' + baseBookingId + '_B';
+
+      var row1 = {
+        booking_id: baseBookingId + '-A', created_at: now.toISOString(), origen: origen,
+        customer_name: customerName, phone: "'" + phone, specialist: spec1,
+        service_ids: serviceIds.join(','), services_summary: servicesSummary, addons_summary: addonsSummary,
+        date: "'" + dateStr, start_time: "'" + startTime, end_time: "'" + end1,
+        total_duration_min: totalDuration, subtotal: subtotal, advance_required: adv1, remaining_balance: round2_(subtotal - adv1),
+        status: coupleStatus, utm_source: String(payload.utm_source || ''), utm_medium: String(payload.utm_medium || ''),
+        utm_campaign: String(payload.utm_campaign || ''), utm_content: String(payload.utm_content || ''),
+        utm_term: String(payload.utm_term || ''), fbclid: String(payload.fbclid || ''), event_id: evt1, notes: coupleNote
+      };
+      var row2 = {
+        booking_id: baseBookingId + '-B', created_at: now.toISOString(), origen: origen,
+        customer_name: partnerName, phone: "'" + phone, specialist: spec2,
+        service_ids: serviceIds2.join(','), services_summary: s2.servicesSummary, addons_summary: addonsSummary,
+        date: "'" + dateStr, start_time: "'" + startTime, end_time: "'" + end2,
+        total_duration_min: s2.totalDuration, subtotal: s2.subtotal, advance_required: adv2, remaining_balance: round2_(s2.subtotal - adv2),
+        status: coupleStatus, utm_source: String(payload.utm_source || ''), utm_medium: String(payload.utm_medium || ''),
+        utm_campaign: String(payload.utm_campaign || ''), utm_content: String(payload.utm_content || ''),
+        utm_term: String(payload.utm_term || ''), fbclid: String(payload.fbclid || ''), event_id: evt2, notes: coupleNote
+      };
+
+      appendObjectRow_(citaSheet, row1);
+      appendObjectRow_(citaSheet, row2);
+
+      return {
+        ok: true,
+        party: 2,
+        combined_subtotal: combSub,
+        combined_advance: combAdv,
+        combined_remaining: combRem,
+        booking: {
+          booking_id: row1.booking_id, origen: origen, customer_name: customerName, phone: phone,
+          specialist: spec1, service_ids: row1.service_ids, services_summary: servicesSummary, addons_summary: addonsSummary,
+          date: dateStr, start_time: startTime, end_time: end1, total_duration_min: totalDuration,
+          subtotal: subtotal, advance_required: adv1, remaining_balance: row1.remaining_balance,
+          status: coupleStatus, event_id: evt1, has_unpriced: hasUnpriced || s2.hasUnpriced
+        },
+        partner_booking: {
+          booking_id: row2.booking_id, customer_name: partnerName, specialist: spec2,
+          service_ids: row2.service_ids, services_summary: s2.servicesSummary,
+          date: dateStr, start_time: startTime, end_time: end2, total_duration_min: s2.totalDuration,
+          subtotal: s2.subtotal, advance_required: adv2
+        }
+      };
+    }
 
     var assignedSpecialist = specialistPref;
     if (!forceSlot && !isConsultSlot) {
-      var enforceLead = (origen === 'Web_Cliente');
       var check = computeAvailableSlots_(dateStr, specialistPref, totalDuration, bufferMin, availRows, existingBookings, enforceLead);
       var matchedSlot = null;
       for (var i = 0; i < check.slots.length; i++) {
@@ -450,8 +568,7 @@ function handleCreateBooking_(payload, origen, forceSlot) {
       ? payload.status
       : ((isConsultSlot || advance <= 0) ? 'Nueva' : 'Esperando anticipo 50%');
 
-    var now = new Date();
-    var bookingId = generateBookingId_(now);
+    var bookingId = baseBookingId;
     var eventId = String(payload.event_id || ('evt_' + bookingId + '_' + Math.floor(Math.random() * 9000 + 1000))).trim();
     var baseNote = String(payload.notes || (hasUnpriced ? 'Incluye servicio con precio a consultar.' : ''));
     if (isConsultSlot) {
