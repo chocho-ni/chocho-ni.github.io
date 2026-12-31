@@ -6,8 +6,8 @@
 | :--- | :--- |
 | `chocho-logo-positivo.png` | Logotipo principal sobre fondos claros (`#FFFFFF`, `#FAF7FC`, `#F7ECF5`). |
 | `chocho-logo-negativo.png` | Logotipo adaptado sobre fondos oscuros (`#2B1038`, `#652385`). |
-| `chocho-isotipo-positivo.png` | Pincel `!` + trazo de esmalte sobre fondos claros. |
-| `chocho-isotipo-negativo.png` | Pincel `!` + trazo luminoso sobre fondos oscuros. |
+| `chocho-isotipo-positivo.png` | Monograma **`Ch!`** (`Ch` manuscrita + pincel `!` + trazo de esmalte) sobre fondos claros. |
+| `chocho-isotipo-negativo.png` | Monograma **`Ch!`** (`Ch` manuscrita + pincel `!` + trazo luminoso) sobre fondos oscuros. |
 | `icon-192.png` / `icon-512.png` | Iconos de aplicación PWA (`manifest.json`). |
 | `apple-touch-icon.png` | Icono `180×180` con fondo sólido `#652385` para pantalla de inicio en iOS Safari. |
 | `favicon.png` | Favicon `64×64` para pestaña del navegador. |
@@ -19,7 +19,7 @@
   * Pantalla de confirmación de reserva y comprobantes.
   * Cabeceras con ancho disponible `≥ 120 px`.
   * Piezas publicitarias en Meta Ads (banners, portadas).
-* **Isotipo (Pincel `!` + onda malva):**
+* **Isotipo (`Ch!` + pincel y onda malva):**
   * Favicon del navegador, icono PWA (`manifest.json` / `apple-touch-icon`).
   * Avatar cuadrado/circular (WhatsApp Business, Instagram, Meta Business).
   * Barra superior compacta de `admin.html` en celulares (`< 48 px` de alto).
