@@ -1,0 +1,8 @@
+# Secretos y temporales locales (NUNCA subir API_TOKEN ni credenciales)
+.clasprc.json
+.env
+*.local
+.DS_Store
+Thumbs.db
+desktop.ini
+scratch/
