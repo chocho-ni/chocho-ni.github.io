@@ -535,6 +535,12 @@ function handleAdminUpdateBooking_(payload) {
     var prevStatus = String(found.obj.status || '');
     var updated = Object.assign({}, found.obj);
 
+    if (payload.customer_name !== undefined && String(payload.customer_name).trim()) {
+      updated.customer_name = String(payload.customer_name).trim();
+    }
+    if (payload.phone !== undefined && String(payload.phone).trim()) {
+      updated.phone = "'" + normalizePhone_(payload.phone);
+    }
     if (payload.status !== undefined) {
       if (VALID_STATUSES.indexOf(payload.status) === -1) {
         throw new Error('VALIDATION_ERROR: Estado inválido');
@@ -548,11 +554,25 @@ function handleAdminUpdateBooking_(payload) {
       updated.date = "'" + normDate_(payload.date);
     }
     if (payload.start_time !== undefined && payload.start_time !== '') {
-      var st = normTime_(payload.start_time);
+      var rawNewSt = String(payload.start_time).replace(/^'/, '').trim().toUpperCase();
       var dur = toNumber_(payload.total_duration_min || updated.total_duration_min, 60);
-      updated.start_time = "'" + st;
-      updated.end_time = "'" + minToTime_(timeToMin_(st) + dur);
+      if (rawNewSt === 'CONSULTAR') {
+        updated.start_time = "'CONSULTAR";
+        updated.end_time = "'CONSULTAR";
+      } else {
+        var st = normTime_(rawNewSt);
+        updated.start_time = "'" + st;
+        updated.end_time = "'" + minToTime_(timeToMin_(st) + dur);
+      }
       updated.total_duration_min = dur;
+    } else if (payload.total_duration_min !== undefined && payload.total_duration_min !== '') {
+      var cleanCurSt = String(updated.start_time || '').replace(/^'/, '').trim().toUpperCase();
+      var durOnly = toNumber_(payload.total_duration_min, 60);
+      updated.total_duration_min = durOnly;
+      if (cleanCurSt && cleanCurSt !== 'CONSULTAR') {
+        var stNorm = normTime_(cleanCurSt);
+        if (stNorm) updated.end_time = "'" + minToTime_(timeToMin_(stNorm) + durOnly);
+      }
     }
     if (payload.subtotal !== undefined && payload.subtotal !== '') {
       var sub = Math.max(0, toNumber_(payload.subtotal, 0));
@@ -570,8 +590,10 @@ function handleAdminUpdateBooking_(payload) {
     // Preservar strings en fecha/hora/teléfono al actualizar
     updated.phone = "'" + normalizePhone_(updated.phone);
     updated.date = "'" + normDate_(updated.date);
-    updated.start_time = String(updated.start_time || '').toUpperCase() === 'CONSULTAR' ? "'CONSULTAR" : ("'" + normTime_(updated.start_time));
-    updated.end_time = String(updated.end_time || '').toUpperCase() === 'CONSULTAR' ? "'CONSULTAR" : ("'" + normTime_(updated.end_time));
+    var stClean = String(updated.start_time || '').replace(/^'/, '').trim().toUpperCase();
+    var etClean = String(updated.end_time || '').replace(/^'/, '').trim().toUpperCase();
+    updated.start_time = stClean === 'CONSULTAR' ? "'CONSULTAR" : ("'" + normTime_(stClean));
+    updated.end_time = etClean === 'CONSULTAR' ? "'CONSULTAR" : ("'" + normTime_(etClean));
 
     updateRowByObject_(citaSheet, found.rowIndex, found.headers, updated);
 

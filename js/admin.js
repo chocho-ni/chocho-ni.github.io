@@ -15,6 +15,8 @@
     specFilter: 'ALL',
     searchQuery: '',
     timelineDate: '',
+    weekStart: '',
+    weekSpecFilter: 'ALL',
     data: {
       config: {},
       services: [],
@@ -70,6 +72,93 @@
     var suf = h >= 12 ? 'PM' : 'AM';
     var h12 = h % 12 || 12;
     return h12 + ':' + p[1] + ' ' + suf;
+  }
+
+  function formatOrderTime(iso) {
+    if (!iso) return '—';
+    try {
+      var dt = new Date(iso);
+      if (isNaN(dt.getTime())) return String(iso);
+      return dt.toLocaleString('es-NI', {
+        timeZone: 'America/Managua',
+        day: '2-digit',
+        month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      });
+    } catch (_) {
+      return String(iso);
+    }
+  }
+
+  function timeToMin(hhmm) {
+    if (!hhmm || String(hhmm).indexOf(':') === -1) return 0;
+    var p = String(hhmm).split(':');
+    return Number(p[0]) * 60 + Number(p[1] || 0);
+  }
+
+  function minToTime(mins) {
+    return ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + (mins % 60)).slice(-2);
+  }
+
+  function computeLocalFreeSlots(dateStr, specialist, durationMin, excludeBookingId) {
+    var av = state.data.availability || [];
+    var cfgBuf = av.find(function (r) { return r.type === 'CONFIG' && r.active; });
+    var bufferMin = cfgBuf ? Math.max(0, Number(cfgBuf.buffer_min) || 0) : 15;
+    var dt = new Date(dateStr + 'T12:00:00');
+    var isoDay = String(dt.getDay() === 0 ? 7 : dt.getDay());
+    var specs = (!specialist || specialist === 'ALL' || specialist === 'Por asignar') ? ['Meybol', 'Bianca'] : [specialist];
+    var dur = Math.max(15, Number(durationMin) || 60);
+    var result = {}; // spec -> [hhmm]
+
+    specs.forEach(function (spec) {
+      var sched = av.find(function (r) {
+        if (r.type !== 'BASE_SCHEDULE' || !r.active || r.specialist !== spec) return false;
+        var days = String(r.day_of_week || '').split(',').map(function (d) { return d.trim(); });
+        return days.indexOf(isoDay) !== -1 || days.indexOf('ALL') !== -1;
+      });
+      if (!sched || !sched.start_time || !sched.end_time) {
+        result[spec] = [];
+        return;
+      }
+      var workStart = timeToMin(sched.start_time);
+      var workEnd = timeToMin(sched.end_time);
+      var blocked = [];
+      if (sched.lunch_start && sched.lunch_end) {
+        blocked.push([timeToMin(sched.lunch_start), timeToMin(sched.lunch_end)]);
+      }
+      var fullDayBlocked = false;
+      av.forEach(function (r) {
+        if (r.type !== 'BLOCK' || !r.active || r.date !== dateStr) return;
+        if (r.specialist !== 'ALL' && r.specialist !== spec) return;
+        if (!r.start_time || !r.end_time) { fullDayBlocked = true; return; }
+        blocked.push([timeToMin(r.start_time), timeToMin(r.end_time)]);
+      });
+      if (fullDayBlocked) { result[spec] = []; return; }
+
+      (state.data.bookings || []).forEach(function (b) {
+        if (excludeBookingId && b.booking_id === excludeBookingId) return;
+        if (b.date !== dateStr || b.specialist !== spec) return;
+        if (b.status === 'Cancelada' || b.status === 'Liberada / Expirada') return;
+        if (!b.start_time || String(b.start_time).toUpperCase() === 'CONSULTAR') return;
+        var cs = timeToMin(b.start_time);
+        var ce = timeToMin(b.end_time || b.start_time);
+        if (ce > cs) blocked.push([cs, ce + bufferMin]);
+      });
+
+      var free = [];
+      for (var t = workStart; t + dur <= workEnd; t += 30) {
+        var cEnd = t + dur + bufferMin;
+        var conflict = false;
+        for (var k = 0; k < blocked.length; k++) {
+          if (t < blocked[k][1] && cEnd > blocked[k][0]) { conflict = true; break; }
+        }
+        if (!conflict) free.push(minToTime(t));
+      }
+      result[spec] = free;
+    });
+    return { bufferMin: bufferMin, bySpec: result };
   }
 
   function roleLabel(r) {
@@ -154,6 +243,7 @@
     renderTodayHero();
     renderAgenda();
     renderTimeline();
+    renderWeekTab();
     renderServicesAdmin();
     renderScheduleTab();
     renderRoasTab();
@@ -274,6 +364,7 @@
             '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">' +
               '<span class="badge ' + statusBadgeClass(b.status) + '">' + escapeHtml(b.status) + '</span>' +
               '<span style="font-size:11px;color:var(--ch-muted);">' + escapeHtml(b.origen) + utmTag + '</span>' +
+              '<span style="font-size:11px;color:var(--ch-muted);" class="num-tabular">Recibido: ' + escapeHtml(formatOrderTime(b.created_at)) + '</span>' +
             '</div>' +
           '</div>' +
           '<div style="font-size:13.5px;"><strong>Servicios:</strong> ' + escapeHtml(b.services_summary) + ' <span class="num-tabular" style="color:var(--ch-muted);">(' + b.total_duration_min + ' min)</span></div>' +
@@ -291,7 +382,7 @@
             (b.status !== 'Liberada / Expirada' && b.status !== 'Completada' ? '<button type="button" class="btn-xs danger" data-quick-status="Liberada / Expirada">Liberar hueco</button>' : '') +
             '<a class="btn-xs wa" href="' + waDirectHref + '" target="_blank" rel="noopener">WhatsApp</a>' +
             '<button type="button" class="btn-xs" data-copy-wa="1">Copiar texto</button>' +
-            '<button type="button" class="btn-xs" data-edit-bk="1">Editar</button>' +
+            '<button type="button" class="btn-xs" data-edit-bk="1">Reprogramar / Editar</button>' +
             '<select class="btn-xs" data-status-select="1" style="padding:6px 8px;">' + statusOpts + '</select>' +
           '</div>' +
         '</article>'
@@ -416,6 +507,52 @@
     document.getElementById('bkDuration').value = sumDur || 60;
   }
 
+  function updateBookingModalSlotHints() {
+    var editId = document.getElementById('bkEditId').value;
+    var spec = document.getElementById('bkSpec').value;
+    var date = document.getElementById('bkDate').value;
+    var time = document.getElementById('bkTime').value;
+    var dur = Number(document.getElementById('bkDuration').value) || 60;
+    var $hints = document.getElementById('bkFreeSlotsHint');
+    var $warn = document.getElementById('bkConflictWarn');
+
+    if (!date) { $hints.innerHTML = ''; $warn.style.display = 'none'; return; }
+
+    var info = computeLocalFreeSlots(date, spec, dur, editId);
+    var list = spec === 'Por asignar'
+      ? Array.from(new Set([].concat(info.bySpec.Meybol || [], info.bySpec.Bianca || []))).sort()
+      : (info.bySpec[spec] || []);
+
+    $hints.innerHTML = list.length
+      ? list.map(function (hhmm) {
+          return '<button type="button" class="slot-chip num-tabular ' + (hhmm === time ? 'active' : '') + '" data-pick-slot="' + hhmm + '">' + escapeHtml(formatTime12(hhmm)) + '</button>';
+        }).join('')
+      : '<span style="font-size:12px;color:var(--ch-muted);">Sin huecos libres en horario base ese día.</span>';
+
+    // Verificar choque si se ingresó hora manual
+    if (time && spec && spec !== 'Por asignar') {
+      var candS = timeToMin(time);
+      var candE = candS + dur + info.bufferMin;
+      var clash = (state.data.bookings || []).find(function (b) {
+        if (editId && b.booking_id === editId) return false;
+        if (b.date !== date || b.specialist !== spec) return false;
+        if (b.status === 'Cancelada' || b.status === 'Liberada / Expirada') return false;
+        if (!b.start_time || String(b.start_time).toUpperCase() === 'CONSULTAR') return false;
+        var bs = timeToMin(b.start_time);
+        var be = timeToMin(b.end_time || b.start_time) + info.bufferMin;
+        return candS < be && candE > bs;
+      });
+      if (clash) {
+        $warn.style.display = '';
+        $warn.textContent = '⚠ Choca con cita de ' + clash.customer_name + ' (' + formatTime12(clash.start_time) + '–' + formatTime12(clash.end_time) + ')';
+      } else {
+        $warn.style.display = 'none';
+      }
+    } else {
+      $warn.style.display = 'none';
+    }
+  }
+
   function openBookingModal(existing, preset) {
     var $status = document.getElementById('bkStatus');
     $status.innerHTML = (CFG.STATUS_LIST || []).map(function (st) {
@@ -423,11 +560,15 @@
     }).join('');
 
     var $newFields = document.getElementById('bkNewFields');
+    var $meta = document.getElementById('bkOrderMeta');
     if (existing) {
-      document.getElementById('bkModalTitle').textContent = 'Editar cita ' + existing.booking_id;
+      document.getElementById('bkModalTitle').textContent = 'Reprogramar / Editar ' + existing.booking_id;
       document.getElementById('bkEditId').value = existing.booking_id;
+      $meta.style.display = '';
+      $meta.innerHTML = '<strong>' + escapeHtml(existing.customer_name) + '</strong> (' + escapeHtml(existing.phone) + ')<br/>' +
+                        'Pedido recibido: <strong>' + escapeHtml(formatOrderTime(existing.created_at)) + '</strong> · Origen: ' + escapeHtml(existing.origen);
       $newFields.style.display = 'none';
-      document.getElementById('bkSpec').value = existing.specialist === 'Bianca' ? 'Bianca' : 'Meybol';
+      document.getElementById('bkSpec').value = (existing.specialist === 'Bianca' || existing.specialist === 'Meybol' || existing.specialist === 'Por asignar') ? existing.specialist : 'Por asignar';
       $status.value = existing.status;
       document.getElementById('bkDate').value = existing.date;
       document.getElementById('bkTime').value = String(existing.start_time).toUpperCase() === 'CONSULTAR' ? '' : existing.start_time;
@@ -437,6 +578,7 @@
     } else {
       document.getElementById('bkModalTitle').textContent = 'Nueva cita (' + roleLabel(state.role) + ')';
       document.getElementById('bkEditId').value = '';
+      $meta.style.display = 'none';
       $newFields.style.display = '';
       document.getElementById('bkName').value = '';
       document.getElementById('bkPhone').value = '';
@@ -453,6 +595,7 @@
         return '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;"><input type="checkbox" value="' + escapeHtml(s.id) + '" /> <span>' + escapeHtml(s.title) + ' (' + escapeHtml(money(s.price)) + ')</span></label>';
       }).join('');
     }
+    updateBookingModalSlotHints();
     openModal('bookingModal');
   }
 
@@ -476,7 +619,92 @@
     document.getElementById('colTableDue').textContent = money(Math.max(0, total - adv));
   }
 
-  // ---------------- TAB 2: SERVICIOS ----------------
+  // ---------------- TAB 2: SEMANA (RESUMEN DE ESPACIOS) ----------------
+  function renderWeekTab() {
+    var start = state.weekStart || toYmd(0);
+    var dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    var monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    var endStr = toYmd(6, start);
+    document.getElementById('wkRangeLabel').textContent = start + ' → ' + endStr;
+
+    var specs = state.weekSpecFilter === 'ALL' ? ['Meybol', 'Bianca'] : [state.weekSpecFilter];
+    var totalFree = 0;
+    var totalBooked = 0;
+    var openDays = 0;
+    var daysHtml = [];
+
+    for (var i = 0; i < 7; i++) {
+      var dStr = toYmd(i, start);
+      var dt = new Date(dStr + 'T12:00:00');
+      var label = dayNames[dt.getDay()] + ' ' + dt.getDate() + ' ' + monthNames[dt.getMonth()];
+      var dayBks = (state.data.bookings || []).filter(function (b) {
+        if (b.date !== dStr) return false;
+        if (b.status === 'Cancelada' || b.status === 'Liberada / Expirada') return false;
+        if (state.weekSpecFilter !== 'ALL' && b.specialist !== state.weekSpecFilter) return false;
+        return true;
+      });
+      totalBooked += dayBks.length;
+
+      var freeInfo = computeLocalFreeSlots(dStr, state.weekSpecFilter, 60, null);
+      var specBlocks = specs.map(function (sp) {
+        var slots = freeInfo.bySpec[sp] || [];
+        totalFree += slots.length;
+        var chips = slots.length
+          ? slots.map(function (t) {
+              return '<button type="button" class="slot-chip num-tabular" data-wk-book="' + dStr + '" data-wk-time="' + t + '" data-wk-spec="' + escapeHtml(sp) + '">' + escapeHtml(formatTime12(t)) + '</button>';
+            }).join('')
+          : '<span style="font-size:12px;color:var(--ch-muted);">Sin huecos libres</span>';
+        return (
+          '<div style="margin-top:4px;">' +
+            '<div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">' + escapeHtml(sp) + ' <span style="font-weight:500;color:var(--ch-muted);">(' + slots.length + ' libres)</span></div>' +
+            '<div class="week-slots-row">' + chips + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      var dayHasSpace = specs.some(function (sp) { return (freeInfo.bySpec[sp] || []).length > 0; });
+      if (dayHasSpace) openDays++;
+
+      daysHtml.push(
+        '<article class="card week-day-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+            '<strong style="font-size:15.5px;">' + escapeHtml(label) + '</strong>' +
+            '<div style="display:flex;gap:6px;align-items:center;">' +
+              '<span class="badge badge-purple num-tabular">' + dayBks.length + ' citas</span>' +
+              '<span class="badge ' + (dayHasSpace ? 'badge-success' : 'badge-danger') + '">' + (dayHasSpace ? 'Con espacio' : 'Cerrado / Lleno') + '</span>' +
+            '</div>' +
+          '</div>' +
+          specBlocks +
+        '</article>'
+      );
+    }
+
+    document.getElementById('weekSummaryKpis').innerHTML =
+      '<div class="card kpi-card"><span class="kpi-label">Huecos libres (60m)</span><span class="kpi-val num-tabular">' + totalFree + '</span></div>' +
+      '<div class="card kpi-card"><span class="kpi-label">Citas agendadas</span><span class="kpi-val num-tabular">' + totalBooked + '</span></div>' +
+      '<div class="card kpi-card"><span class="kpi-label">Días con espacio</span><span class="kpi-val num-tabular">' + openDays + ' / 7</span></div>';
+
+    document.getElementById('weekDaysList').innerHTML = daysHtml.join('');
+  }
+
+  function buildWeekShareText() {
+    var start = state.weekStart || toYmd(0);
+    var dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    var monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    var lines = ['¡Hola! Estos son nuestros espacios disponibles en Chocho! 💅'];
+    for (var i = 0; i < 7; i++) {
+      var dStr = toYmd(i, start);
+      var dt = new Date(dStr + 'T12:00:00');
+      var info = computeLocalFreeSlots(dStr, state.weekSpecFilter, 60, null);
+      var merged = Array.from(new Set([].concat(info.bySpec.Meybol || [], info.bySpec.Bianca || []))).sort();
+      if (merged.length) {
+        lines.push('• ' + dayNames[dt.getDay()] + ' ' + dt.getDate() + ' ' + monthNames[dt.getMonth()] + ': ' + merged.map(formatTime12).join(', '));
+      }
+    }
+    return lines.join('\n');
+  }
+
+  // ---------------- TAB 3: SERVICIOS ----------------
   function renderServicesAdmin() {
     var list = state.data.services || [];
     var $el = document.getElementById('servicesAdminList');
@@ -747,11 +975,39 @@
     var btn = e.target.closest('[data-tab]');
     if (!btn) return;
     state.activeTab = btn.getAttribute('data-tab');
-    ['tabAgenda', 'tabServices', 'tabSchedule', 'tabRoas'].forEach(function (t) {
+    ['tabAgenda', 'tabWeek', 'tabServices', 'tabSchedule', 'tabRoas'].forEach(function (t) {
       document.getElementById(t).style.display = t === state.activeTab ? '' : 'none';
     });
     Array.prototype.forEach.call($bottomNav.querySelectorAll('.nav-btn'), function (el) {
       el.classList.toggle('active', el === btn);
+    });
+  });
+
+  document.getElementById('wkPrevBtn').addEventListener('click', function () {
+    state.weekStart = toYmd(-7, state.weekStart || toYmd(0));
+    renderWeekTab();
+  });
+  document.getElementById('wkNextBtn').addEventListener('click', function () {
+    state.weekStart = toYmd(7, state.weekStart || toYmd(0));
+    renderWeekTab();
+  });
+  document.getElementById('weekSpecFilters').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-wsf]');
+    if (!b) return;
+    state.weekSpecFilter = b.getAttribute('data-wsf');
+    Array.prototype.forEach.call(this.querySelectorAll('.pill'), function (el) { el.classList.toggle('active', el === b); });
+    renderWeekTab();
+  });
+  document.getElementById('copyWeekSlotsBtn').addEventListener('click', function () {
+    copyToClipboard(buildWeekShareText());
+  });
+  document.getElementById('weekDaysList').addEventListener('click', function (e) {
+    var chip = e.target.closest('[data-wk-book]');
+    if (!chip) return;
+    openBookingModal(null, {
+      date: chip.getAttribute('data-wk-book'),
+      time: chip.getAttribute('data-wk-time'),
+      specialist: chip.getAttribute('data-wk-spec')
     });
   });
 
@@ -798,7 +1054,7 @@
       var id = bkEl.getAttribute('data-tl-bk');
       var bk = (state.data.bookings || []).find(function (x) { return x.booking_id === id; });
       if (bk) {
-        if (bk.status !== 'Completada') openCollectModal(bk);
+        if (bk.status === 'Confirmada' || bk.status === 'En atención') openCollectModal(bk);
         else openBookingModal(bk);
       }
     }
@@ -893,7 +1149,19 @@
     });
   });
 
-  document.getElementById('bkServiceChecks').addEventListener('change', recalcNewBookingServices);
+  document.getElementById('bkServiceChecks').addEventListener('change', function () {
+    recalcNewBookingServices();
+    updateBookingModalSlotHints();
+  });
+  ['bkSpec', 'bkDate', 'bkTime', 'bkDuration'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', updateBookingModalSlotHints);
+  });
+  document.getElementById('bkFreeSlotsHint').addEventListener('click', function (e) {
+    var chip = e.target.closest('[data-pick-slot]');
+    if (!chip) return;
+    document.getElementById('bkTime').value = chip.getAttribute('data-pick-slot');
+    updateBookingModalSlotHints();
+  });
   document.getElementById('newBookingModalBtn').addEventListener('click', function () { openBookingModal(null); });
 
   document.getElementById('saveBookingBtn').addEventListener('click', function () {
@@ -1140,6 +1408,7 @@
 
     state.role = savedRole;
     state.timelineDate = toYmd(0);
+    state.weekStart = toYmd(0);
     document.getElementById('setupRole').value = savedRole;
     document.getElementById('blockDate').value = toYmd(0);
     document.getElementById('spendStart').value = toYmd(-7);
