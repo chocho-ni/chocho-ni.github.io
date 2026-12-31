@@ -239,6 +239,87 @@
       color: var(--ch-primary);
     }
 
+    .date-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0 8px;
+      scrollbar-width: none;
+    }
+    .date-strip::-webkit-scrollbar { display: none; }
+    .date-card {
+      flex: 0 0 68px;
+      border: 1.5px solid var(--ch-border);
+      background: #fff;
+      border-radius: 14px;
+      padding: 8px 6px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.15s ease;
+    }
+    .date-card .dc-dow { font-size: 11px; font-weight: 600; color: var(--ch-muted); text-transform: uppercase; }
+    .date-card .dc-day { font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.1; }
+    .date-card .dc-mon { font-size: 11px; color: var(--ch-muted); }
+    .date-card.active {
+      background: var(--ch-primary);
+      border-color: var(--ch-primary);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(101, 35, 133, 0.24);
+    }
+    .date-card.active .dc-dow, .date-card.active .dc-mon { color: rgba(255,255,255,0.85); }
+
+    .date-other-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 6px;
+      background: var(--ch-bg);
+      border: 1px solid var(--ch-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+
+    .slot-btn.consult-slot {
+      grid-column: 1 / -1;
+      background: var(--ch-tint);
+      border-style: dashed;
+      border-color: var(--ch-secondary);
+      color: var(--ch-primary);
+      padding: 12px;
+    }
+    .slot-btn.consult-slot.active {
+      background: var(--ch-primary);
+      border-style: solid;
+      border-color: var(--ch-primary);
+      color: #fff;
+    }
+
+    .social-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .social-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      color: #fff !important;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    .social-pill:hover { background: rgba(255,255,255,0.2); }
+
     .slots-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
@@ -381,7 +462,7 @@
   <main class="container" id="mainContainer">
     <section class="hero">
       <h1>Tu momento Chocho, reservado en 1 minuto</h1>
-      <p>Elige tus servicios favoritos, mira los horarios libres reales de Meybol y Bianca, y aparta tu cita con el 50% de anticipo por transferencia.</p>
+      <p>Elige tus servicios favoritos, mira los horarios libres en vivo de nuestras manicuristas y aparta tu cita con el 50% de anticipo por transferencia.</p>
       <div class="steps-strip">
         <div class="step-chip"><span class="step-num">1</span> Elige servicio</div>
         <div class="step-chip"><span class="step-num">2</span> Hora en vivo</div>
@@ -420,12 +501,12 @@
             <span>Más horarios</span>
           </button>
           <button type="button" class="spec-btn" data-spec="Meybol">
-            <strong>Meybol</strong>
-            <span>Especialista</span>
+            <strong>Manicurista 1</strong>
+            <span>Disponible</span>
           </button>
           <button type="button" class="spec-btn" data-spec="Bianca">
-            <strong>Bianca</strong>
-            <span>Especialista</span>
+            <strong>Manicurista 2</strong>
+            <span>Disponible</span>
           </button>
         </div>
       </div>
@@ -433,8 +514,11 @@
       <!-- 2. Fecha y horarios -->
       <div class="field">
         <label for="dateInput">2. Elige la fecha</label>
-        <div class="pills-scroll" id="quickDates"></div>
-        <input type="date" id="dateInput" class="input num-tabular" />
+        <div class="date-strip" id="quickDates"></div>
+        <div class="date-other-row">
+          <span style="font-size:13px;color:var(--ch-muted);font-weight:600;">¿Otra fecha?</span>
+          <input type="date" id="dateInput" class="input num-tabular" style="width:auto;padding:7px 10px;font-size:13.5px;" />
+        </div>
       </div>
 
       <div class="field">
@@ -537,9 +621,12 @@
           <span style="font-size:12.5px;opacity:0.8;">Agenda directa sin comisiones</span>
         </div>
       </div>
-      <div style="display:flex;gap:16px;align-items:center;">
-        <a id="footerWaLink" href="https://wa.me/505866611440" target="_blank" rel="noopener">WhatsApp</a>
-        <a href="./admin.html">Acceso equipo →</a>
+      <div class="social-links">
+        <a class="social-pill" href="https://www.instagram.com/chochonailsnic/" target="_blank" rel="noopener">Instagram @chochonailsnic</a>
+        <a class="social-pill" href="https://www.tiktok.com/@chocho.nic" target="_blank" rel="noopener">TikTok @chocho.nic</a>
+        <a class="social-pill" href="https://www.facebook.com/share/19Ho6cRQWa/?mibextid=wwXIfr" target="_blank" rel="noopener">Facebook</a>
+        <a class="social-pill" id="footerWaLink" href="https://wa.me/505866611440" target="_blank" rel="noopener">WhatsApp</a>
+        <a href="./admin.html" style="margin-left:4px;">Acceso equipo →</a>
       </div>
     </div>
   </footer>

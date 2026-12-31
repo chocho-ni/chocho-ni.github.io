@@ -1,11 +1,14 @@
-const CACHE_NAME = 'chocho-pwa-v1';
+const CACHE_NAME = 'chocho-pwa-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
+  './admin.html',
   './manifest.json',
+  './admin-manifest.json',
   './css/chocho.css',
   './js/config.js',
   './js/client.js',
+  './js/admin.js',
   './assets/brand/chocho-logo-positivo.png',
   './assets/brand/chocho-logo-negativo.png',
   './assets/brand/chocho-isotipo-positivo.png',

@@ -273,8 +273,8 @@ function handleAdminSync_() {
       services_summary: b.services_summary,
       addons_summary: b.addons_summary,
       date: normDate_(b.date),
-      start_time: normTime_(b.start_time),
-      end_time: normTime_(b.end_time),
+      start_time: String(b.start_time || '').trim().toUpperCase() === 'CONSULTAR' ? 'CONSULTAR' : normTime_(b.start_time),
+      end_time: String(b.end_time || '').trim().toUpperCase() === 'CONSULTAR' ? 'CONSULTAR' : normTime_(b.end_time),
       total_duration_min: toNumber_(b.total_duration_min, 0),
       subtotal: toNumber_(b.subtotal, 0),
       advance_required: toNumber_(b.advance_required, 0),
@@ -357,7 +357,9 @@ function handleCreateBooking_(payload, origen, forceSlot) {
   var customerName = String(payload.customer_name || '').trim();
   var phone = normalizePhone_(payload.phone);
   var dateStr = normDate_(payload.date);
-  var startTime = normTime_(payload.start_time);
+  var rawStart = String(payload.start_time || '').trim().toUpperCase();
+  var isConsultSlot = (rawStart === 'CONSULTAR');
+  var startTime = isConsultSlot ? 'CONSULTAR' : normTime_(rawStart);
   var specialistPref = String(payload.specialist || 'Cualquiera').trim();
   var serviceIds = Array.isArray(payload.service_ids)
     ? payload.service_ids.map(function (x) { return String(x).trim(); }).filter(Boolean)
@@ -366,7 +368,7 @@ function handleCreateBooking_(payload, origen, forceSlot) {
   if (!customerName) throw new Error('VALIDATION_ERROR: Ingresa tu nombre');
   if (!phone || phone.length < 7) throw new Error('VALIDATION_ERROR: Ingresa un número de WhatsApp válido');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) throw new Error('VALIDATION_ERROR: Fecha inválida');
-  if (!/^\d{2}:\d{2}$/.test(startTime)) throw new Error('VALIDATION_ERROR: Hora de inicio inválida');
+  if (!isConsultSlot && !/^\d{2}:\d{2}$/.test(startTime)) throw new Error('VALIDATION_ERROR: Hora de inicio inválida');
   if (!serviceIds.length && !payload.custom_summary) {
     throw new Error('VALIDATION_ERROR: Selecciona al menos un servicio');
   }
@@ -414,7 +416,7 @@ function handleCreateBooking_(payload, origen, forceSlot) {
     var existingBookings = readSheetObjects_(citaSheet);
 
     var assignedSpecialist = specialistPref;
-    if (!forceSlot) {
+    if (!forceSlot && !isConsultSlot) {
       var enforceLead = (origen === 'Web_Cliente');
       var check = computeAvailableSlots_(dateStr, specialistPref, totalDuration, bufferMin, availRows, existingBookings, enforceLead);
       var matchedSlot = null;
@@ -435,21 +437,24 @@ function handleCreateBooking_(payload, origen, forceSlot) {
         ? specialistPref
         : pickBalancedSpecialist_(matchedSlot.specialists, existingBookings, dateStr);
     } else if (assignedSpecialist === 'Cualquiera') {
-      assignedSpecialist = SPECIALISTS[0];
+      assignedSpecialist = isConsultSlot ? 'Por asignar' : SPECIALISTS[0];
     }
 
-    var startMin = timeToMin_(startTime);
-    var endTime = minToTime_(startMin + totalDuration);
+    var endTime = isConsultSlot ? 'CONSULTAR' : minToTime_(timeToMin_(startTime) + totalDuration);
     var advance = round2_(subtotal * 0.5);
     var remaining = round2_(subtotal - advance);
 
     var initialStatus = payload.status && VALID_STATUSES.indexOf(payload.status) !== -1
       ? payload.status
-      : (advance > 0 ? 'Esperando anticipo 50%' : 'Nueva');
+      : ((isConsultSlot || advance <= 0) ? 'Nueva' : 'Esperando anticipo 50%');
 
     var now = new Date();
     var bookingId = generateBookingId_(now);
     var eventId = String(payload.event_id || ('evt_' + bookingId + '_' + Math.floor(Math.random() * 9000 + 1000))).trim();
+    var baseNote = String(payload.notes || (hasUnpriced ? 'Incluye servicio con precio a consultar.' : ''));
+    if (isConsultSlot) {
+      baseNote = (baseNote ? baseNote + ' | ' : '') + '[Solicitud de horario a consultar]';
+    }
 
     var rowObj = {
       booking_id: bookingId,
@@ -476,7 +481,7 @@ function handleCreateBooking_(payload, origen, forceSlot) {
       utm_term: String(payload.utm_term || ''),
       fbclid: String(payload.fbclid || ''),
       event_id: eventId,
-      notes: String(payload.notes || (hasUnpriced ? 'Incluye servicio con precio a consultar.' : ''))
+      notes: baseNote
     };
 
     appendObjectRow_(citaSheet, rowObj);
@@ -563,8 +568,8 @@ function handleAdminUpdateBooking_(payload) {
     // Preservar strings en fecha/hora/teléfono al actualizar
     updated.phone = "'" + normalizePhone_(updated.phone);
     updated.date = "'" + normDate_(updated.date);
-    updated.start_time = "'" + normTime_(updated.start_time);
-    updated.end_time = "'" + normTime_(updated.end_time);
+    updated.start_time = String(updated.start_time || '').toUpperCase() === 'CONSULTAR' ? "'CONSULTAR" : ("'" + normTime_(updated.start_time));
+    updated.end_time = String(updated.end_time || '').toUpperCase() === 'CONSULTAR' ? "'CONSULTAR" : ("'" + normTime_(updated.end_time));
 
     updateRowByObject_(citaSheet, found.rowIndex, found.headers, updated);
 

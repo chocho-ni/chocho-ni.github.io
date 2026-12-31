@@ -83,7 +83,15 @@
     return sym + ' ' + n.toLocaleString('es-NI', { maximumFractionDigits: 2 });
   }
 
+  function publicSpecialistLabel(raw) {
+    if (raw === 'Meybol') return 'Manicurista 1';
+    if (raw === 'Bianca') return 'Manicurista 2';
+    if (raw === 'Por asignar') return 'Por confirmar';
+    return raw || 'Manicurista';
+  }
+
   function formatTime12(hhmm) {
+    if (String(hhmm || '').toUpperCase() === 'CONSULTAR') return 'A consultar';
     if (!hhmm || hhmm.indexOf(':') === -1) return hhmm || '';
     var parts = hhmm.split(':');
     var h = Number(parts[0]);
@@ -178,11 +186,15 @@
     var dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     var monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     var html = '';
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < 14; i++) {
       var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
       var ymd = toLocalYmd(d);
-      var label = i === 0 ? 'Hoy ' + d.getDate() : (i === 1 ? 'Mañana ' + d.getDate() : dayNames[d.getDay()] + ' ' + d.getDate() + ' ' + monthNames[d.getMonth()]);
-      html += '<button type="button" class="pill ' + (i === 0 ? 'active' : '') + '" data-date="' + ymd + '">' + escapeHtml(label) + '</button>';
+      var dow = i === 0 ? 'Hoy' : (i === 1 ? 'Mañ' : dayNames[d.getDay()]);
+      html += '<button type="button" class="date-card ' + (i === 0 ? 'active' : '') + '" data-date="' + ymd + '">' +
+                '<span class="dc-dow">' + escapeHtml(dow) + '</span>' +
+                '<span class="dc-day num-tabular">' + d.getDate() + '</span>' +
+                '<span class="dc-mon">' + escapeHtml(monthNames[d.getMonth()]) + '</span>' +
+              '</button>';
     }
     $quickDates.innerHTML = html;
   }
@@ -323,14 +335,20 @@
     }
 
     if (!state.slots.length) {
-      $slotsGrid.innerHTML = '<div style="grid-column:1/-1;padding:14px;border-radius:12px;background:var(--ch-bg);border:1px solid var(--ch-border);font-size:13.5px;color:var(--ch-muted);text-align:center;">Sin horarios disponibles para esa fecha/especialista. Prueba otro día o selecciona <strong>Cualquiera</strong>.</div>';
+      var isConsultSel = state.selectedSlot === 'CONSULTAR';
+      $slotsGrid.innerHTML =
+        '<div style="grid-column:1/-1;padding:12px;border-radius:12px;background:var(--ch-bg);border:1px solid var(--ch-border);font-size:13px;color:var(--ch-muted);text-align:center;">No hay horarios libres para esa fecha. Puedes elegir otra fecha o solicitar consulta de espacio especial:</div>' +
+        '<button type="button" class="slot-btn consult-slot ' + (isConsultSel ? 'active' : '') + '" data-time="CONSULTAR">Consultar horario disponible (lista de espera / horario especial)</button>';
       return;
     }
 
-    $slotsGrid.innerHTML = state.slots.map(function (slot) {
+    var buttons = state.slots.map(function (slot) {
       var active = slot.time === state.selectedSlot;
       return '<button type="button" class="slot-btn num-tabular ' + (active ? 'active' : '') + '" data-time="' + escapeHtml(slot.time) + '">' + escapeHtml(formatTime12(slot.time)) + '</button>';
-    }).join('');
+    });
+    var consultActive = state.selectedSlot === 'CONSULTAR';
+    buttons.push('<button type="button" class="slot-btn consult-slot ' + (consultActive ? 'active' : '') + '" data-time="CONSULTAR">¿No te sirve ninguno? Consultar otro horario</button>');
+    $slotsGrid.innerHTML = buttons.join('');
   }
 
   function fetchSlots() {
@@ -490,12 +508,16 @@
     var advText = Number(b.advance_required) > 0
       ? formatMoney(b.advance_required)
       : 'Por confirmar según servicio';
+    var pubSpec = publicSpecialistLabel(b.specialist);
+    var timeLabel = String(b.start_time || '').toUpperCase() === 'CONSULTAR'
+      ? 'Horario a consultar'
+      : (formatTime12(b.start_time) + ' - ' + formatTime12(b.end_time));
 
     $successSummary.innerHTML =
       '<div class="sum-row"><span>Código de cita</span><strong>' + escapeHtml(b.booking_id) + '</strong></div>' +
       '<div class="sum-row"><span>Clienta</span><strong>' + escapeHtml(b.customer_name) + '</strong></div>' +
-      '<div class="sum-row"><span>Especialista</span><strong>' + escapeHtml(b.specialist) + '</strong></div>' +
-      '<div class="sum-row"><span>Fecha y hora</span><strong class="num-tabular">' + escapeHtml(b.date + ' · ' + formatTime12(b.start_time) + ' - ' + formatTime12(b.end_time)) + '</strong></div>' +
+      '<div class="sum-row"><span>Especialista</span><strong>' + escapeHtml(pubSpec) + '</strong></div>' +
+      '<div class="sum-row"><span>Fecha y hora</span><strong class="num-tabular">' + escapeHtml(b.date + ' · ' + timeLabel) + '</strong></div>' +
       '<div class="sum-row"><span>Servicios</span><strong style="text-align:right;">' + escapeHtml(b.services_summary) + '</strong></div>' +
       '<div class="sum-row highlight"><span>Anticipo 50%</span><span>' + escapeHtml(advText) + '</span></div>';
 
@@ -505,11 +527,13 @@
       '• Código: ' + b.booking_id,
       '• Nombre: ' + b.customer_name,
       '• Servicios: ' + b.services_summary,
-      '• Especialista: ' + b.specialist,
-      '• Fecha y hora: ' + b.date + ' a las ' + formatTime12(b.start_time),
+      '• Manicurista: ' + pubSpec,
+      '• Fecha y hora: ' + b.date + ' (' + timeLabel + ')',
       '• Anticipo (50%): ' + advText,
       (b.addons_summary ? '• Nota: ' + b.addons_summary : ''),
-      'Te escribo para enviarte el comprobante de transferencia.'
+      (String(b.start_time || '').toUpperCase() === 'CONSULTAR'
+        ? 'Consulto si tienen algún espacio disponible para esta fecha.'
+        : 'Te escribo para enviarte el comprobante de transferencia.')
     ].filter(Boolean).join('\n');
 
     $waConfirmBtn.href = 'https://wa.me/' + waNum + '?text=' + encodeURIComponent(msg);
@@ -552,7 +576,7 @@
     if (!btn) return;
     state.date = btn.getAttribute('data-date');
     $dateInput.value = state.date;
-    Array.prototype.forEach.call($quickDates.querySelectorAll('.pill'), function (el) {
+    Array.prototype.forEach.call($quickDates.querySelectorAll('.date-card'), function (el) {
       el.classList.toggle('active', el === btn);
     });
     fetchSlots();
@@ -561,7 +585,7 @@
   $dateInput.addEventListener('change', function () {
     if (!$dateInput.value) return;
     state.date = $dateInput.value;
-    Array.prototype.forEach.call($quickDates.querySelectorAll('.pill'), function (el) {
+    Array.prototype.forEach.call($quickDates.querySelectorAll('.date-card'), function (el) {
       el.classList.toggle('active', el.getAttribute('data-date') === state.date);
     });
     fetchSlots();
