@@ -50,5 +50,5 @@
 
 ## 5. Rutina durante la atención y cierre del día
 1. Cuando la clienta se sienta: toca **`▶ En silla`**.
-2. Al terminar: toca **`★ Cobrar / Completar`**, suma cualquier extra (`+C$ 50`, `+C$ 100`, etc.) y toca **`★ Confirmar cobro y Completar`**.
+2. Al terminar: toca **`★ Cobrar / Completar`**, si la clienta cambió o agregó servicios marca/desmarca en la lista de servicios realizados, suma cualquier extra (`+C$ 50`, `+C$ 100`, etc.) y toca **`★ Confirmar cobro y Completar`**. *(También puedes cambiar los servicios desde `Reprogramar / Editar`.)*
 3. El **Resumen del día** y la pestaña **📈 ROAS** se actualizan automáticamente para ambas en Google Sheets (toca **`↻ Sincronizar`** cuando quieras refrescar cambios hechos en el otro teléfono).
