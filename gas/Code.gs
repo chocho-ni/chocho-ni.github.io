@@ -7,7 +7,7 @@ var DEFAULT_SPREADSHEET_ID = '19uGB0DS2hZaqYP3nC0z0aisNVEzesrg-49tg80Yewh8';
 var DEFAULT_SERVICIOS_FOLDER_ID = '1mHYCbwJrzOFXi2QJ7hPFzkT7a5cJuYBT';
 var TZ = 'America/Managua';
 var SPECIALISTS = ['Meybol', 'Bianca'];
-var WHATSAPP_SALON = '505866611440';
+var WHATSAPP_SALON = '50586661440';
 var SLOT_STEP_MIN = 30;
 var SAME_DAY_LEAD_MIN = 30;
 var VALID_STATUSES = [
@@ -162,11 +162,13 @@ function getPublicConfig_() {
       if (parsed && typeof parsed === 'object') paymentInfo = parsed;
     } catch (_) {}
   }
+  var wa = props.getProperty('WHATSAPP_SALON') || WHATSAPP_SALON;
+  if (wa === '505866611440') wa = WHATSAPP_SALON;
   return {
     brand: 'Chocho',
     currency: 'NIO',
     currency_symbol: 'C$',
-    whatsapp: props.getProperty('WHATSAPP_SALON') || WHATSAPP_SALON,
+    whatsapp: wa,
     pixel_id: props.getProperty('META_PIXEL_ID') || '',
     specialists: SPECIALISTS,
     payment_info: paymentInfo

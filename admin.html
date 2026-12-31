@@ -20,7 +20,9 @@
   <link rel="stylesheet" href="./css/chocho.css" />
 
   <style>
-    body { padding-bottom: 84px; }
+    html, body { overflow-x: hidden; }
+    body { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+
     .admin-topbar {
       position: sticky;
       top: 0;
@@ -29,6 +31,7 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--ch-border);
+      padding-top: env(safe-area-inset-top);
     }
     .admin-topbar-inner {
       max-width: 860px;
@@ -37,19 +40,15 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
-    .iso-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .iso-brand img { height: 34px; width: auto; }
+    .iso-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .iso-brand img { height: 32px; width: auto; flex-shrink: 0; }
     .admin-container { max-width: 860px; margin: 0 auto; padding: 14px 14px 24px; }
 
     .setup-wrap {
       max-width: 440px;
-      margin: 36px auto;
+      margin: 28px auto;
       padding: 22px;
       display: flex;
       flex-direction: column;
@@ -57,13 +56,95 @@
     }
     .setup-logo { height: 52px; margin: 0 auto 4px; }
 
+    /* Hero Hoy (habit-forming daily summary) */
+    .today-hero {
+      background: linear-gradient(135deg, #2B1038 0%, #652385 100%);
+      color: #fff;
+      border-radius: 20px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 28px rgba(43, 16, 56, 0.22);
+    }
+    .today-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .today-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tm-box {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .tm-box span { display: block; font-size: 11px; color: rgba(255,255,255,0.78); }
+    .tm-box strong { font-family: var(--font-display); font-size: 16px; color: #fff; }
+    .progress-track {
+      height: 6px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--ch-secondary-light);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .next-callout {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
     .toolbar-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+    }
+    .view-switch {
+      display: inline-flex;
+      background: var(--ch-surface);
+      border: 1px solid var(--ch-border);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .view-switch button {
+      border: none;
+      background: transparent;
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ch-muted);
+      cursor: pointer;
+    }
+    .view-switch button.active {
+      background: var(--ch-primary);
+      color: #fff;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
     }
     .pills-scroll {
       display: flex;
@@ -74,12 +155,65 @@
     }
     .pills-scroll::-webkit-scrollbar { display: none; }
 
+    /* Timeline Horario */
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+    }
+    .tl-row {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--ch-border);
+    }
+    .tl-hour {
+      width: 62px;
+      flex-shrink: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ch-muted);
+      padding-top: 8px;
+    }
+    .tl-slots {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tl-item {
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 13px;
+      border: 1px solid var(--ch-border);
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .tl-item.free {
+      background: var(--ch-bg);
+      border-style: dashed;
+      color: var(--ch-muted);
+    }
+    .tl-item.busy-confirmada { background: var(--ch-success-bg); border-color: #bde6cf; }
+    .tl-item.busy-pendiente { background: var(--ch-warn-bg); border-color: #f3d79e; }
+    .tl-item.busy-silla { background: var(--ch-info-bg); border-color: #d6b6ea; }
+    .tl-item.busy-completada { background: #F1EEF4; border-color: var(--ch-border); opacity: 0.85; }
+
     .booking-card {
       padding: 14px;
       margin-bottom: 11px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
     .booking-head {
       display: flex;
@@ -95,7 +229,7 @@
       border-top: 1px dashed var(--ch-border);
     }
     .btn-xs {
-      padding: 7px 11px;
+      padding: 8px 11px;
       border-radius: 10px;
       font-size: 12.5px;
       font-weight: 600;
@@ -106,55 +240,36 @@
       align-items: center;
       gap: 5px;
       text-decoration: none;
+      min-height: 36px;
     }
     .btn-xs.primary { background: var(--ch-primary); color: #fff; border-color: var(--ch-primary); }
     .btn-xs.success { background: var(--ch-success-bg); color: var(--ch-success); border-color: #bde6cf; }
     .btn-xs.danger { background: var(--ch-danger-bg); color: var(--ch-danger); border-color: #f3c4cd; }
     .btn-xs.wa { background: #E9F9EF; color: #157E3B; border-color: #b8e8c9; }
+    .btn-xs.purple { background: var(--ch-info-bg); color: var(--ch-primary); border-color: #d6b6ea; }
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
       margin-bottom: 16px;
     }
     @media (min-width: 620px) {
-      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
-    .kpi-card {
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
+    .kpi-card { padding: 14px; display: flex; flex-direction: column; gap: 4px; }
     .kpi-label { font-size: 12px; font-weight: 600; color: var(--ch-muted); }
-    .kpi-val { font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--ch-primary); }
+    .kpi-val { font-family: var(--font-display); font-size: 21px; font-weight: 700; color: var(--ch-primary); }
 
-    .srv-admin-card {
-      padding: 12px;
-      margin-bottom: 10px;
-      display: flex;
-      gap: 12px;
-      align-items: center;
-    }
+    .srv-admin-card { padding: 12px; margin-bottom: 10px; display: flex; gap: 12px; align-items: center; }
     .srv-admin-thumb {
-      width: 66px;
-      height: 66px;
-      border-radius: 12px;
-      background: var(--ch-tint);
-      object-fit: cover;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
+      width: 64px; height: 64px; border-radius: 12px; background: var(--ch-tint);
+      object-fit: cover; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
 
     .bottom-nav {
       position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      left: 0; right: 0; bottom: 0;
       z-index: 45;
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(12px);
@@ -178,20 +293,18 @@
       color: var(--ch-muted);
       cursor: pointer;
     }
-    .nav-btn.active {
-      color: var(--ch-primary);
-      background: var(--ch-tint);
-    }
+    .nav-btn.active { color: var(--ch-primary); background: var(--ch-tint); }
 
+    /* Modales seguros para iPhone Safari (notch + 100dvh + sticky head) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(36, 20, 44, 0.52);
-      z-index: 80;
+      background: rgba(36, 20, 44, 0.56);
+      z-index: 120;
       display: none;
       align-items: flex-end;
       justify-content: center;
-      padding: 12px;
+      padding: max(18px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
     }
     @media (min-width: 600px) {
       .modal-backdrop { align-items: center; }
@@ -201,35 +314,40 @@
       background: #fff;
       width: 100%;
       max-width: 520px;
-      max-height: 90vh;
+      max-height: calc(100dvh - 38px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       overflow-y: auto;
-      border-radius: 20px;
-      padding: 18px;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 22px;
+      padding: 0 16px 18px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       box-shadow: 0 20px 50px rgba(0,0,0,0.28);
     }
     .modal-head {
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 5;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      padding: 14px 0 10px;
+      border-bottom: 1px solid var(--ch-border);
     }
+
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--ch-border); }
     th { font-size: 12px; color: var(--ch-muted); font-weight: 600; }
     .days-checks { display: flex; flex-wrap: wrap; gap: 6px; }
     .day-chk {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 5px 9px;
-      border-radius: 8px;
-      border: 1px solid var(--ch-border);
-      font-size: 12.5px;
-      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 10px; border: 1px solid var(--ch-border);
+      font-size: 13px; cursor: pointer;
     }
+    .extra-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   </style>
 </head>
 <body>
@@ -237,19 +355,19 @@
     <div class="admin-topbar-inner">
       <div class="iso-brand">
         <img src="./assets/brand/chocho-isotipo-positivo.png" alt="Ch!" />
-        <div>
+        <div style="min-width:0;">
           <strong style="font-family:var(--font-display);font-size:15px;display:block;line-height:1.1;">Chocho Admin</strong>
-          <span id="roleSyncSub" style="font-size:11.5px;color:var(--ch-muted);">Sin conectar</span>
+          <span id="roleSyncSub" style="font-size:11.5px;color:var(--ch-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">Sin conectar</span>
         </div>
       </div>
-      <div style="display:flex;gap:6px;align-items:center;" id="headerControls">
+      <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
         <button type="button" class="btn-xs primary" id="syncNowBtn" style="display:none;">↻ Sincronizar</button>
         <button type="button" class="btn-xs" id="openConfigBtn" style="display:none;" title="Configuración">⚙</button>
       </div>
     </div>
   </header>
 
-  <!-- Pantalla de Setup inicial -->
+  <!-- Setup Inicial -->
   <main class="admin-container" id="setupSection">
     <section class="card setup-wrap">
       <img src="./assets/brand/chocho-logo-positivo.png" alt="Chocho!" class="setup-logo" />
@@ -284,27 +402,62 @@
   <main class="admin-container" id="appSection" style="display:none;">
     <!-- TAB 1: AGENDA -->
     <section id="tabAgenda">
+      <div class="today-hero" id="todayHero">
+        <div class="today-top">
+          <div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.78);" id="todayDateLabel">Hoy</div>
+            <strong style="font-family:var(--font-display);font-size:18px;">Resumen del día</strong>
+          </div>
+          <span class="badge" style="background:rgba(255,255,255,0.18);color:#fff;" id="todayProgressBadge">0 / 0 listas</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="todayProgressBar" style="width:0%;"></div></div>
+        <div class="today-metrics">
+          <div class="tm-box"><span>Cobrado hoy</span><strong class="num-tabular" id="todayCollected">C$ 0</strong></div>
+          <div class="tm-box"><span>Por cobrar</span><strong class="num-tabular" id="todayPendingPay">C$ 0</strong></div>
+          <div class="tm-box"><span>Citas hoy</span><strong class="num-tabular" id="todayCount">0</strong></div>
+        </div>
+        <div class="next-callout" id="todayNextCallout">Sin citas pendientes hoy ✨</div>
+      </div>
+
       <div class="toolbar-row">
-        <h2 style="font-size:20px;">Agenda de citas</h2>
+        <div class="view-switch" id="agendaViewSwitch">
+          <button type="button" class="active" data-view="cards">📋 Tarjetas</button>
+          <button type="button" data-view="timeline">🕒 Horario</button>
+        </div>
         <button type="button" class="btn btn-primary" id="newBookingModalBtn" style="padding:9px 14px;font-size:13.5px;">+ Nueva cita</button>
       </div>
 
-      <div class="pills-scroll" id="agendaDateFilters" style="margin-bottom:8px;">
-        <button type="button" class="pill active" data-af="today">Hoy</button>
-        <button type="button" class="pill" data-af="tomorrow">Mañana</button>
-        <button type="button" class="pill" data-af="upcoming">Próximas</button>
-        <button type="button" class="pill" data-af="pending50">Esperando 50%</button>
-        <button type="button" class="pill" data-af="consultar">A consultar</button>
-        <button type="button" class="pill" data-af="all">Todas</button>
+      <div class="search-row">
+        <input type="search" id="agendaSearch" class="input" placeholder="Buscar clienta, WhatsApp o código..." style="min-height:40px;padding:8px 12px;" />
+      </div>
+
+      <div id="cardsFilterBlock">
+        <div class="pills-scroll" id="agendaDateFilters" style="margin-bottom:8px;">
+          <button type="button" class="pill active" data-af="today">Hoy</button>
+          <button type="button" class="pill" data-af="tomorrow">Mañana</button>
+          <button type="button" class="pill" data-af="upcoming">Próximas</button>
+          <button type="button" class="pill" data-af="pending50">Esperando 50%</button>
+          <button type="button" class="pill" data-af="consultar">A consultar</button>
+          <button type="button" class="pill" data-af="all">Todas</button>
+        </div>
       </div>
 
       <div class="pills-scroll" id="agendaSpecFilters" style="margin-bottom:12px;">
-        <button type="button" class="pill active" data-sf="ALL">Todas las manicuristas</button>
+        <button type="button" class="pill active" data-sf="ALL">Todas</button>
         <button type="button" class="pill" data-sf="Meybol">Meybol (M1)</button>
         <button type="button" class="pill" data-sf="Bianca">Bianca (M2)</button>
       </div>
 
       <div id="bookingsList"></div>
+
+      <div id="timelineWrap" style="display:none;">
+        <div class="card timeline-head">
+          <button type="button" class="btn-xs" id="tlPrevDay">◀</button>
+          <input type="date" id="tlDateInput" class="input num-tabular" style="width:auto;min-height:38px;padding:6px 10px;" />
+          <button type="button" class="btn-xs" id="tlNextDay">▶</button>
+        </div>
+        <div class="card" style="padding:8px 12px;" id="timelineGrid"></div>
+      </div>
     </section>
 
     <!-- TAB 2: SERVICIOS -->
@@ -313,7 +466,7 @@
         <h2 style="font-size:20px;">Servicios y precios</h2>
         <button type="button" class="btn btn-primary" id="newServiceBtn" style="padding:9px 14px;font-size:13.5px;">+ Nuevo servicio</button>
       </div>
-      <p style="margin:0 0 12px;font-size:13px;color:var(--ch-muted);">Edita precios/minutos cuando quieras. Un precio en <code>0</code> aparece como <strong>Consultar</strong> para las clientas.</p>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--ch-muted);">Edita precios o minutos cuando quieras. Precio en <code>0</code> aparece como <strong>Consultar</strong> para clientas.</p>
       <div id="servicesAdminList"></div>
     </section>
 
@@ -328,7 +481,7 @@
             <div style="font-size:12.5px;color:var(--ch-muted);">Minutos libres automáticos después de cada cita.</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
-            <input type="number" id="bufferMinInput" class="input num-tabular" min="0" max="60" step="5" style="width:84px;padding:8px 10px;" />
+            <input type="number" id="bufferMinInput" class="input num-tabular" min="0" max="60" step="5" style="width:84px;min-height:40px;padding:8px 10px;" />
             <button type="button" class="btn-xs primary" id="saveBufferBtn">Guardar</button>
           </div>
         </div>
@@ -339,7 +492,7 @@
 
       <div class="card" style="padding:14px;margin-bottom:14px;">
         <h3 style="font-size:16px;margin-bottom:10px;">Agregar bloqueo puntual</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="grid-2" style="margin-bottom:10px;">
           <div class="field">
             <label>Fecha</label>
             <input type="date" id="blockDate" class="input num-tabular" />
@@ -353,7 +506,7 @@
             </select>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="grid-2" style="margin-bottom:10px;">
           <div class="field">
             <label>Desde (vacío = todo el día)</label>
             <input type="time" id="blockStart" class="input num-tabular" />
@@ -363,9 +516,9 @@
             <input type="time" id="blockEnd" class="input num-tabular" />
           </div>
         </div>
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="blockNotes" class="input" placeholder="Motivo (ej. Feriado, cita médica)" />
-          <button type="button" class="btn btn-primary" id="addBlockBtn" style="padding:10px 14px;white-space:nowrap;">Bloquear</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="blockNotes" class="input" placeholder="Motivo (ej. Feriado, cita médica)" style="flex:1;min-width:180px;" />
+          <button type="button" class="btn btn-primary" id="addBlockBtn" style="padding:10px 16px;">Bloquear</button>
         </div>
       </div>
 
@@ -374,12 +527,12 @@
 
       <div class="card" style="padding:14px;">
         <h3 style="font-size:16px;margin-bottom:8px;">Cuentas de transferencia y Meta Pixel</h3>
-        <p style="margin:0 0 10px;font-size:12.5px;color:var(--ch-muted);">Lo que guardes aquí se mostrará en la página de reservas y en los mensajes de WhatsApp.</p>
-        <div class="field" style="margin-bottom:8px;">
+        <p style="margin:0 0 10px;font-size:12.5px;color:var(--ch-muted);">Lo que guardes aquí aparece en la página de reservas y en los mensajes de WhatsApp.</p>
+        <div class="field" style="margin-bottom:10px;">
           <label>Cuentas bancarias (1 por línea: <code>Banco | Cuenta | Titular</code>)</label>
           <textarea id="cfgAccountsText" class="textarea" rows="3" placeholder="BAC | 360000000 | Meybol ...&#10;Lafise | 100000000 | Meybol ..."></textarea>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <div class="grid-2" style="margin-bottom:10px;">
           <div class="field">
             <label>WhatsApp Salón</label>
             <input type="text" id="cfgWhatsapp" class="input num-tabular" />
@@ -397,7 +550,7 @@
     <section id="tabRoas" style="display:none;">
       <div class="toolbar-row">
         <h2 style="font-size:20px;">Ventas, Top y ROAS</h2>
-        <select id="roasPeriodFilter" class="select" style="width:auto;padding:7px 12px;font-size:13px;">
+        <select id="roasPeriodFilter" class="select" style="width:auto;min-height:38px;padding:6px 30px 6px 10px;font-size:13.5px;">
           <option value="all">Todo el historial</option>
           <option value="30d">Últimos 30 días</option>
           <option value="7d">Últimos 7 días</option>
@@ -418,17 +571,17 @@
 
       <div class="card" style="padding:14px;margin-bottom:14px;">
         <h3 style="font-size:16px;margin-bottom:10px;">Registrar inversión en Meta Ads</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="grid-2" style="margin-bottom:10px;">
           <div class="field"><label>Inicio</label><input type="date" id="spendStart" class="input num-tabular" /></div>
           <div class="field"><label>Fin</label><input type="date" id="spendEnd" class="input num-tabular" /></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="grid-2" style="margin-bottom:10px;">
           <div class="field"><label>utm_campaign</label><input type="text" id="spendCampaign" class="input" placeholder="ej. promo_acrilicas_dic" /></div>
           <div class="field"><label>Gasto (C$)</label><input type="number" id="spendAmount" class="input num-tabular" min="0" step="0.01" placeholder="500" /></div>
         </div>
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="spendNotes" class="input" placeholder="Notas opcionales" />
-          <button type="button" class="btn btn-primary" id="saveSpendBtn" style="padding:10px 14px;white-space:nowrap;">Guardar gasto</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="spendNotes" class="input" placeholder="Notas opcionales" style="flex:1;min-width:180px;" />
+          <button type="button" class="btn btn-primary" id="saveSpendBtn" style="padding:10px 16px;">Guardar gasto</button>
         </div>
       </div>
 
@@ -460,7 +613,7 @@
       <input type="hidden" id="srvId" />
       <div class="field"><label>Nombre del servicio</label><input type="text" id="srvTitle" class="input" /></div>
       <div class="field"><label>Descripción</label><textarea id="srvDesc" class="textarea" rows="2"></textarea></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="grid-2-tight">
         <div class="field"><label>Categoría</label><input type="text" id="srvCat" class="input" placeholder="Manicure" /></div>
         <div class="field">
           <label>Disponibilidad</label>
@@ -471,14 +624,14 @@
           </select>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="grid-2-tight">
         <div class="field"><label>Precio C$ (0 = Consultar)</label><input type="number" id="srvPrice" class="input num-tabular" min="0" step="1" /></div>
         <div class="field"><label>Duración (min)</label><input type="number" id="srvDur" class="input num-tabular" min="15" step="15" /></div>
       </div>
       <div class="field">
         <label>Foto del servicio (se comprime y sube a Drive)</label>
         <input type="file" id="srvPhotoFile" accept="image/*" class="input" style="padding:8px;" />
-        <input type="url" id="srvImageLink" class="input" placeholder="URL de imagen (se llena automático al subir)" style="margin-top:4px;font-size:12.5px;" />
+        <input type="url" id="srvImageLink" class="input" placeholder="URL de imagen (se llena automático al subir)" style="margin-top:4px;font-size:13px;" />
         <div id="srvPhotoPreview" style="margin-top:6px;"></div>
       </div>
       <button type="button" class="btn btn-primary" id="saveServiceBtn">Guardar servicio</button>
@@ -494,14 +647,14 @@
       </div>
       <input type="hidden" id="bkEditId" />
       <div id="bkNewFields">
-        <div class="field" style="margin-bottom:8px;"><label>Nombre clienta</label><input type="text" id="bkName" class="input" /></div>
-        <div class="field" style="margin-bottom:8px;"><label>WhatsApp</label><input type="tel" id="bkPhone" class="input num-tabular" /></div>
-        <div class="field" style="margin-bottom:8px;">
-          <label>Servicios</label>
-          <div id="bkServiceChecks" style="max-height:140px;overflow-y:auto;border:1px solid var(--ch-border);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;"></div>
+        <div class="field" style="margin-bottom:10px;"><label>Nombre clienta</label><input type="text" id="bkName" class="input" placeholder="Nombre y apellido" /></div>
+        <div class="field" style="margin-bottom:10px;"><label>WhatsApp</label><input type="tel" id="bkPhone" class="input num-tabular" placeholder="Ej. 88888888" /></div>
+        <div class="field" style="margin-bottom:6px;">
+          <label>Servicios (calcula precio y duración automático)</label>
+          <div id="bkServiceChecks" style="max-height:136px;overflow-y:auto;border:1.5px solid var(--ch-border);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="grid-2-tight">
         <div class="field">
           <label>Manicurista</label>
           <select id="bkSpec" class="select">
@@ -514,16 +667,50 @@
           <select id="bkStatus" class="select"></select>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="grid-2">
         <div class="field"><label>Fecha</label><input type="date" id="bkDate" class="input num-tabular" /></div>
-        <div class="field"><label>Hora inicio (HH:MM)</label><input type="time" id="bkTime" class="input num-tabular" /></div>
+        <div class="field"><label>Hora inicio</label><input type="time" id="bkTime" class="input num-tabular" /></div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div class="field"><label>Subtotal real (C$)</label><input type="number" id="bkSubtotal" class="input num-tabular" min="0" step="1" /></div>
+      <div class="grid-2-tight">
+        <div class="field"><label>Subtotal real (C$)</label><input type="number" id="bkSubtotal" class="input num-tabular" min="0" step="1" placeholder="0" /></div>
         <div class="field"><label>Duración (min)</label><input type="number" id="bkDuration" class="input num-tabular" min="15" step="15" value="60" /></div>
       </div>
       <div class="field"><label>Notas / Adicionales</label><textarea id="bkNotes" class="textarea" rows="2"></textarea></div>
       <button type="button" class="btn btn-primary" id="saveBookingBtn">Guardar cita</button>
+    </div>
+  </div>
+
+  <!-- Modal Rápido: Cobrar y Completar -->
+  <div class="modal-backdrop" id="collectModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>Cobrar y Completar</h3>
+        <button type="button" class="btn-xs" data-close="collectModal">Cerrar</button>
+      </div>
+      <input type="hidden" id="colBkId" />
+      <div style="background:var(--ch-bg);border:1px solid var(--ch-border);border-radius:12px;padding:10px 12px;font-size:13px;" id="colBkSummary"></div>
+      <div class="field">
+        <label for="colTotal">Total final cobrado (C$)</label>
+        <input type="number" id="colTotal" class="input num-tabular" min="0" step="10" style="font-size:20px;font-weight:700;color:var(--ch-primary);" />
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:600;color:var(--ch-muted);margin-bottom:6px;">Sumar extras (diseño, piedras, largo):</div>
+        <div class="extra-chips" id="colExtraChips">
+          <button type="button" class="pill" data-add="50">+C$ 50</button>
+          <button type="button" class="pill" data-add="100">+C$ 100</button>
+          <button type="button" class="pill" data-add="150">+C$ 150</button>
+          <button type="button" class="pill" data-add="200">+C$ 200</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;background:var(--ch-tint);padding:10px 12px;border-radius:12px;" class="num-tabular">
+        <span>Anticipo previo (50%): <strong id="colPrevAdv">C$ 0</strong></span>
+        <span>Saldo en mesa: <strong id="colTableDue" style="color:var(--ch-primary);">C$ 0</strong></span>
+      </div>
+      <div class="field">
+        <label for="colNotes">Nota de cierre / detalle</label>
+        <input type="text" id="colNotes" class="input" placeholder="Ej. Diseño chrome + retiro incluido" />
+      </div>
+      <button type="button" class="btn btn-primary" id="confirmCollectBtn">★ Confirmar cobro y Completar</button>
     </div>
   </div>
 

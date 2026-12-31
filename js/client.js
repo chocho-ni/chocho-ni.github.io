@@ -16,7 +16,7 @@
     slots: [],
     loadingSlots: false,
     config: {
-      whatsapp: CFG.WHATSAPP_SALON || '505866611440',
+      whatsapp: CFG.WHATSAPP_SALON || '50586661440',
       currency_symbol: CFG.CURRENCY_SYMBOL || 'C$',
       pixel_id: '',
       payment_info: null
@@ -526,7 +526,7 @@
       '<div class="sum-row"><span>Servicios</span><strong style="text-align:right;">' + escapeHtml(b.services_summary) + '</strong></div>' +
       '<div class="sum-row highlight"><span>Anticipo 50%</span><span>' + escapeHtml(advText) + '</span></div>';
 
-    var waNum = state.config.whatsapp || '505866611440';
+    var waNum = state.config.whatsapp || '50586661440';
     var msg = [
       'Hola Chocho! Quiero confirmar mi cita:',
       '• Código: ' + b.booking_id,

@@ -10,8 +10,11 @@
     token: '',
     role: 'Admin_Mama',
     activeTab: 'tabAgenda',
+    agendaView: 'cards',
     agendaFilter: 'today',
     specFilter: 'ALL',
+    searchQuery: '',
+    timelineDate: '',
     data: {
       config: {},
       services: [],
@@ -53,8 +56,8 @@
     return sym + ' ' + (Number(v) || 0).toLocaleString('es-NI', { maximumFractionDigits: 2 });
   }
 
-  function toYmd(offsetDays) {
-    var d = new Date();
+  function toYmd(offsetDays, baseStr) {
+    var d = baseStr ? new Date(baseStr + 'T12:00:00') : new Date();
     d.setDate(d.getDate() + (offsetDays || 0));
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
@@ -148,36 +151,100 @@
   }
 
   function renderAll() {
+    renderTodayHero();
     renderAgenda();
+    renderTimeline();
     renderServicesAdmin();
     renderScheduleTab();
     renderRoasTab();
   }
 
-  // ---------------- TAB 1: AGENDA ----------------
+  // ---------------- HERO DEL DÍA ----------------
+  function renderTodayHero() {
+    var today = toYmd(0);
+    var d = new Date();
+    var days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    var months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    document.getElementById('todayDateLabel').textContent = 'Hoy, ' + days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()];
+
+    var todays = (state.data.bookings || []).filter(function (b) {
+      if (b.date !== today) return false;
+      if (b.status === 'Cancelada' || b.status === 'Liberada / Expirada') return false;
+      if (state.specFilter !== 'ALL' && b.specialist !== state.specFilter) return false;
+      return true;
+    }).sort(function (a, b) {
+      return String(a.start_time).localeCompare(String(b.start_time));
+    });
+
+    var collected = 0;
+    var pendingPay = 0;
+    var doneCount = 0;
+    var nextBk = null;
+    var nowHhmm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+
+    todays.forEach(function (b) {
+      var sub = Number(b.subtotal) || 0;
+      if (b.status === 'Completada') {
+        doneCount++;
+        collected += sub;
+      } else {
+        var advPaid = b.status === 'Confirmada' || b.status === 'En atención' ? (Number(b.advance_required) || 0) : 0;
+        collected += advPaid;
+        pendingPay += Math.max(0, sub - advPaid);
+        if (!nextBk && (b.start_time >= nowHhmm || b.status === 'En atención' || String(b.start_time).toUpperCase() === 'CONSULTAR')) {
+          nextBk = b;
+        }
+      }
+    });
+
+    var pct = todays.length ? Math.round((doneCount / todays.length) * 100) : 0;
+    document.getElementById('todayProgressBadge').textContent = doneCount + ' / ' + todays.length + ' listas';
+    document.getElementById('todayProgressBar').style.width = pct + '%';
+    document.getElementById('todayCollected').textContent = money(collected);
+    document.getElementById('todayPendingPay').textContent = money(pendingPay);
+    document.getElementById('todayCount').textContent = String(todays.length);
+
+    var $next = document.getElementById('todayNextCallout');
+    if (nextBk) {
+      $next.innerHTML = '<span><strong>Siguiente:</strong> ' + escapeHtml(formatTime12(nextBk.start_time)) + ' · ' + escapeHtml(nextBk.customer_name) + ' (' + escapeHtml(nextBk.specialist) + ')</span>' +
+                        '<span class="badge" style="background:#fff;color:var(--ch-primary);">' + escapeHtml(nextBk.status) + '</span>';
+    } else if (todays.length && doneCount === todays.length) {
+      $next.innerHTML = '<span><strong>¡Día cerrado!</strong> Todas las citas de hoy fueron completadas.</span>';
+    } else {
+      $next.innerHTML = '<span>Sin citas pendientes hoy ✨</span>';
+    }
+  }
+
+  // ---------------- TAB 1: AGENDA (TARJETAS) ----------------
   function renderAgenda() {
     var today = toYmd(0);
     var tomorrow = toYmd(1);
+    var q = state.searchQuery.trim().toLowerCase();
     var list = (state.data.bookings || []).slice();
 
     list = list.filter(function (b) {
       if (state.specFilter !== 'ALL' && b.specialist !== state.specFilter) return false;
-      if (state.agendaFilter === 'today') return b.date === today;
-      if (state.agendaFilter === 'tomorrow') return b.date === tomorrow;
-      if (state.agendaFilter === 'upcoming') return b.date >= today && b.status !== 'Liberada / Expirada' && b.status !== 'Cancelada';
-      if (state.agendaFilter === 'pending50') return b.status === 'Esperando anticipo 50%' || b.status === 'Nueva';
-      if (state.agendaFilter === 'consultar') return String(b.start_time).toUpperCase() === 'CONSULTAR' || Number(b.subtotal) === 0;
+      if (q) {
+        var hay = (b.customer_name + ' ' + b.phone + ' ' + b.booking_id + ' ' + b.services_summary).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      } else {
+        if (state.agendaFilter === 'today') return b.date === today;
+        if (state.agendaFilter === 'tomorrow') return b.date === tomorrow;
+        if (state.agendaFilter === 'upcoming') return b.date >= today && b.status !== 'Liberada / Expirada' && b.status !== 'Cancelada';
+        if (state.agendaFilter === 'pending50') return b.status === 'Esperando anticipo 50%' || b.status === 'Nueva';
+        if (state.agendaFilter === 'consultar') return String(b.start_time).toUpperCase() === 'CONSULTAR' || Number(b.subtotal) === 0;
+      }
       return true;
     });
 
     list.sort(function (a, b) {
-      if (a.date !== b.date) return state.agendaFilter === 'all' ? (b.date > a.date ? 1 : -1) : (a.date > b.date ? 1 : -1);
+      if (a.date !== b.date) return (state.agendaFilter === 'all' || q) ? (b.date > a.date ? 1 : -1) : (a.date > b.date ? 1 : -1);
       return String(a.start_time).localeCompare(String(b.start_time));
     });
 
     var $list = document.getElementById('bookingsList');
     if (!list.length) {
-      $list.innerHTML = '<div class="card" style="padding:20px;text-align:center;color:var(--ch-muted);">No hay citas en este filtro.</div>';
+      $list.innerHTML = '<div class="card" style="padding:20px;text-align:center;color:var(--ch-muted);">No hay citas para mostrar aquí.</div>';
       return;
     }
 
@@ -186,7 +253,8 @@
         ? 'Horario a consultar'
         : formatTime12(b.start_time) + ' – ' + formatTime12(b.end_time);
 
-      var waHref = b.phone ? ('https://wa.me/' + encodeURIComponent(b.phone)) : '#';
+      var waMsg = buildWhatsAppAdminMsg(b);
+      var waDirectHref = b.phone ? ('https://wa.me/' + encodeURIComponent(b.phone) + '?text=' + encodeURIComponent(waMsg)) : '#';
       var statusOpts = (CFG.STATUS_LIST || []).map(function (st) {
         return '<option value="' + escapeHtml(st) + '" ' + (st === b.status ? 'selected' : '') + '>' + escapeHtml(st) + '</option>';
       }).join('');
@@ -196,15 +264,14 @@
       return (
         '<article class="card booking-card" data-bk-id="' + escapeHtml(b.booking_id) + '">' +
           '<div class="booking-head">' +
-            '<div>' +
+            '<div style="min-width:0;">' +
               '<div class="num-tabular" style="font-weight:700;font-size:15px;color:var(--ch-primary);">' + escapeHtml(b.date) + ' · ' + escapeHtml(timeLabel) + '</div>' +
               '<div style="font-weight:700;font-size:16px;margin-top:2px;">' + escapeHtml(b.customer_name) + '</div>' +
               '<div style="font-size:12.5px;color:var(--ch-muted);">' +
-                '<a href="' + waHref + '" target="_blank" rel="noopener" style="color:var(--ch-primary);font-weight:600;text-decoration:none;">WhatsApp: ' + escapeHtml(b.phone) + '</a>' +
-                ' · ' + escapeHtml(b.specialist) + ' · <span class="num-tabular">' + escapeHtml(b.booking_id) + '</span>' +
+                escapeHtml(b.phone) + ' · <strong>' + escapeHtml(b.specialist) + '</strong> · <span class="num-tabular">' + escapeHtml(b.booking_id) + '</span>' +
               '</div>' +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">' +
+            '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">' +
               '<span class="badge ' + statusBadgeClass(b.status) + '">' + escapeHtml(b.status) + '</span>' +
               '<span style="font-size:11px;color:var(--ch-muted);">' + escapeHtml(b.origen) + utmTag + '</span>' +
             '</div>' +
@@ -214,18 +281,81 @@
           (b.notes ? '<div style="font-size:12.5px;color:var(--ch-muted);"><strong>Nota:</strong> ' + escapeHtml(b.notes) + '</div>' : '') +
           '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px;" class="num-tabular">' +
             '<span>Total: <strong>' + escapeHtml(money(b.subtotal)) + '</strong></span>' +
-            '<span>Anticipo 50%: <strong>' + escapeHtml(money(b.advance_required)) + '</strong></span>' +
+            '<span>50% anticipo: <strong>' + escapeHtml(money(b.advance_required)) + '</strong></span>' +
             '<span>Saldo: <strong>' + escapeHtml(money(b.remaining_balance)) + '</strong></span>' +
           '</div>' +
           '<div class="booking-actions">' +
-            (b.status !== 'Confirmada' && b.status !== 'Completada' ? '<button type="button" class="btn-xs success" data-quick-status="Confirmada">✓ Confirmar 50%</button>' : '') +
-            (b.status !== 'Completada' ? '<button type="button" class="btn-xs primary" data-quick-status="Completada">★ Completada</button>' : '') +
-            (b.status !== 'Liberada / Expirada' ? '<button type="button" class="btn-xs danger" data-quick-status="Liberada / Expirada">Liberar hueco</button>' : '') +
-            '<button type="button" class="btn-xs wa" data-copy-wa="1">Copiar WhatsApp</button>' +
+            (b.status !== 'Confirmada' && b.status !== 'En atención' && b.status !== 'Completada' ? '<button type="button" class="btn-xs success" data-quick-status="Confirmada">✓ Confirmar 50%</button>' : '') +
+            (b.status === 'Confirmada' ? '<button type="button" class="btn-xs purple" data-quick-status="En atención">▶ En silla</button>' : '') +
+            (b.status !== 'Completada' ? '<button type="button" class="btn-xs primary" data-collect-bk="1">★ Cobrar / Completar</button>' : '') +
+            (b.status !== 'Liberada / Expirada' && b.status !== 'Completada' ? '<button type="button" class="btn-xs danger" data-quick-status="Liberada / Expirada">Liberar hueco</button>' : '') +
+            '<a class="btn-xs wa" href="' + waDirectHref + '" target="_blank" rel="noopener">WhatsApp</a>' +
+            '<button type="button" class="btn-xs" data-copy-wa="1">Copiar texto</button>' +
             '<button type="button" class="btn-xs" data-edit-bk="1">Editar</button>' +
             '<select class="btn-xs" data-status-select="1" style="padding:6px 8px;">' + statusOpts + '</select>' +
           '</div>' +
         '</article>'
+      );
+    }).join('');
+  }
+
+  // ---------------- TAB 1: TIMELINE HORARIO ----------------
+  function renderTimeline() {
+    var date = state.timelineDate || toYmd(0);
+    document.getElementById('tlDateInput').value = date;
+
+    var specs = state.specFilter === 'ALL' ? ['Meybol', 'Bianca'] : [state.specFilter];
+    var dayBookings = (state.data.bookings || []).filter(function (b) {
+      if (b.date !== date) return false;
+      if (b.status === 'Cancelada' || b.status === 'Liberada / Expirada') return false;
+      return true;
+    });
+
+    var hours = [];
+    for (var h = 9; h <= 18; h++) {
+      hours.push(('0' + h).slice(-2) + ':00');
+    }
+
+    document.getElementById('timelineGrid').innerHTML = hours.map(function (hhmm) {
+      var hNum = Number(hhmm.slice(0, 2));
+      var rowContent = specs.map(function (spec) {
+        var found = dayBookings.find(function (b) {
+          if (b.specialist !== spec) return false;
+          if (!b.start_time || String(b.start_time).toUpperCase() === 'CONSULTAR') return false;
+          var sh = Number(String(b.start_time).slice(0, 2));
+          var eh = Number(String(b.end_time || b.start_time).slice(0, 2));
+          var em = Number(String(b.end_time || b.start_time).slice(3, 5));
+          return sh === hNum || (sh < hNum && (eh > hNum || (eh === hNum && em > 0)));
+        });
+
+        if (found) {
+          var cls = found.status === 'Completada' ? 'busy-completada' :
+                    found.status === 'En atención' ? 'busy-silla' :
+                    found.status === 'Confirmada' ? 'busy-confirmada' : 'busy-pendiente';
+          return (
+            '<div class="tl-item ' + cls + '" data-tl-bk="' + escapeHtml(found.booking_id) + '">' +
+              '<div style="min-width:0;">' +
+                '<strong>' + escapeHtml(spec) + ': ' + escapeHtml(found.customer_name) + '</strong>' +
+                '<div style="font-size:12px;color:var(--ch-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(formatTime12(found.start_time)) + ' · ' + escapeHtml(found.services_summary) + '</div>' +
+              '</div>' +
+              '<span class="badge ' + statusBadgeClass(found.status) + '">' + escapeHtml(money(found.subtotal)) + '</span>' +
+            '</div>'
+          );
+        }
+
+        return (
+          '<div class="tl-item free" data-tl-free="' + escapeHtml(hhmm) + '" data-tl-spec="' + escapeHtml(spec) + '">' +
+            '<span><strong>' + escapeHtml(spec) + '</strong> · Disponible</span>' +
+            '<span style="color:var(--ch-primary);font-weight:700;">+ Agendar</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      return (
+        '<div class="tl-row">' +
+          '<div class="tl-hour num-tabular">' + escapeHtml(formatTime12(hhmm)) + '</div>' +
+          '<div class="tl-slots">' + rowContent + '</div>' +
+        '</div>'
       );
     }).join('');
   }
@@ -272,7 +402,21 @@
     }
   }
 
-  function openBookingModal(existing) {
+  function recalcNewBookingServices() {
+    var checked = Array.prototype.slice.call(document.querySelectorAll('#bkServiceChecks input:checked')).map(function (c) { return c.value; });
+    var sumPrice = 0;
+    var sumDur = 0;
+    checked.forEach(function (id) {
+      var s = (state.data.services || []).find(function (x) { return x.id === id; });
+      if (!s) return;
+      sumPrice += Number(s.price) || 0;
+      sumDur += (Number(s.duration_min) > 0 ? Number(s.duration_min) : 60);
+    });
+    document.getElementById('bkSubtotal').value = sumPrice;
+    document.getElementById('bkDuration').value = sumDur || 60;
+  }
+
+  function openBookingModal(existing, preset) {
     var $status = document.getElementById('bkStatus');
     $status.innerHTML = (CFG.STATUS_LIST || []).map(function (st) {
       return '<option value="' + escapeHtml(st) + '">' + escapeHtml(st) + '</option>';
@@ -291,25 +435,45 @@
       document.getElementById('bkDuration').value = existing.total_duration_min || 60;
       document.getElementById('bkNotes').value = existing.notes || '';
     } else {
-      document.getElementById('bkModalTitle').textContent = 'Nueva cita manual (' + roleLabel(state.role) + ')';
+      document.getElementById('bkModalTitle').textContent = 'Nueva cita (' + roleLabel(state.role) + ')';
       document.getElementById('bkEditId').value = '';
       $newFields.style.display = '';
       document.getElementById('bkName').value = '';
       document.getElementById('bkPhone').value = '';
-      document.getElementById('bkDate').value = toYmd(0);
-      document.getElementById('bkTime').value = '09:00';
-      document.getElementById('bkSubtotal').value = '';
+      document.getElementById('bkDate').value = (preset && preset.date) || toYmd(0);
+      document.getElementById('bkTime').value = (preset && preset.time) || '09:00';
+      document.getElementById('bkSubtotal').value = '0';
       document.getElementById('bkDuration').value = '60';
       document.getElementById('bkNotes').value = '';
       $status.value = 'Confirmada';
-      document.getElementById('bkSpec').value = state.role === 'Admin_Prima' ? 'Bianca' : 'Meybol';
+      document.getElementById('bkSpec').value = (preset && preset.specialist) || (state.role === 'Admin_Prima' ? 'Bianca' : 'Meybol');
 
       var activeSrvs = (state.data.services || []).filter(function (s) { return s.availability !== 'discontinued'; });
       document.getElementById('bkServiceChecks').innerHTML = activeSrvs.map(function (s) {
-        return '<label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" value="' + escapeHtml(s.id) + '" /> ' + escapeHtml(s.title) + ' (' + escapeHtml(money(s.price)) + ')</label>';
+        return '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;"><input type="checkbox" value="' + escapeHtml(s.id) + '" /> <span>' + escapeHtml(s.title) + ' (' + escapeHtml(money(s.price)) + ')</span></label>';
       }).join('');
     }
     openModal('bookingModal');
+  }
+
+  function openCollectModal(b) {
+    document.getElementById('colBkId').value = b.booking_id;
+    document.getElementById('colBkSummary').innerHTML =
+      '<strong>' + escapeHtml(b.customer_name) + '</strong> · ' + escapeHtml(b.specialist) + '<br/>' +
+      '<span style="color:var(--ch-muted);">' + escapeHtml(b.services_summary) + '</span>';
+    document.getElementById('colTotal').value = Number(b.subtotal) || 0;
+    document.getElementById('colNotes').value = b.notes || '';
+    var advPaid = (b.status === 'Confirmada' || b.status === 'En atención') ? (Number(b.advance_required) || 0) : 0;
+    document.getElementById('colPrevAdv').dataset.adv = advPaid;
+    document.getElementById('colPrevAdv').textContent = money(advPaid);
+    updateCollectPreview();
+    openModal('collectModal');
+  }
+
+  function updateCollectPreview() {
+    var total = Number(document.getElementById('colTotal').value) || 0;
+    var adv = Number(document.getElementById('colPrevAdv').dataset.adv) || 0;
+    document.getElementById('colTableDue').textContent = money(Math.max(0, total - adv));
   }
 
   // ---------------- TAB 2: SERVICIOS ----------------
@@ -424,11 +588,11 @@
 
       return (
         '<div class="card" style="padding:14px;" data-avail-id="' + escapeHtml(b.id) + '">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-            '<strong>' + escapeHtml(b.specialist) + ' — ' + escapeHtml(b.notes || b.id) + '</strong>' +
-            '<label style="font-size:12.5px;display:flex;align-items:center;gap:5px;"><input type="checkbox" data-active="1" ' + (b.active ? 'checked' : '') + ' /> Activo</label>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">' +
+            '<strong style="font-size:14.5px;">' + escapeHtml(b.specialist) + ' — ' + escapeHtml(b.notes || b.id) + '</strong>' +
+            '<label style="font-size:13px;display:flex;align-items:center;gap:5px;flex-shrink:0;"><input type="checkbox" data-active="1" ' + (b.active ? 'checked' : '') + ' /> Activo</label>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px;">' +
+          '<div class="grid-2" style="margin-bottom:10px;">' +
             '<div class="field"><label>Entrada</label><input type="time" data-f="start_time" class="input num-tabular" value="' + escapeHtml(b.start_time) + '" /></div>' +
             '<div class="field"><label>Salida</label><input type="time" data-f="end_time" class="input num-tabular" value="' + escapeHtml(b.end_time) + '" /></div>' +
             '<div class="field"><label>Almuerzo inicio</label><input type="time" data-f="lunch_start" class="input num-tabular" value="' + escapeHtml(b.lunch_start) + '" /></div>' +
@@ -456,7 +620,7 @@
       : '<div class="card" style="padding:14px;font-size:13px;color:var(--ch-muted);">No hay bloqueos puntuales activos.</div>';
 
     var c = state.data.config || {};
-    document.getElementById('cfgWhatsapp').value = c.whatsapp || '505866611440';
+    document.getElementById('cfgWhatsapp').value = c.whatsapp || '50586661440';
     document.getElementById('cfgPixelId').value = c.pixel_id || '';
     var accs = (c.payment_info && Array.isArray(c.payment_info.accounts)) ? c.payment_info.accounts : [];
     document.getElementById('cfgAccountsText').value = accs.map(function (a) {
@@ -591,6 +755,55 @@
     });
   });
 
+  document.getElementById('agendaViewSwitch').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-view]');
+    if (!btn) return;
+    state.agendaView = btn.getAttribute('data-view');
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function (el) { el.classList.toggle('active', el === btn); });
+    var isTl = state.agendaView === 'timeline';
+    document.getElementById('cardsFilterBlock').style.display = isTl ? 'none' : '';
+    document.getElementById('bookingsList').style.display = isTl ? 'none' : '';
+    document.getElementById('timelineWrap').style.display = isTl ? '' : 'none';
+  });
+
+  document.getElementById('agendaSearch').addEventListener('input', function (e) {
+    state.searchQuery = e.target.value || '';
+    renderAgenda();
+  });
+
+  document.getElementById('tlPrevDay').addEventListener('click', function () {
+    state.timelineDate = toYmd(-1, state.timelineDate || toYmd(0));
+    renderTimeline();
+  });
+  document.getElementById('tlNextDay').addEventListener('click', function () {
+    state.timelineDate = toYmd(1, state.timelineDate || toYmd(0));
+    renderTimeline();
+  });
+  document.getElementById('tlDateInput').addEventListener('change', function (e) {
+    if (e.target.value) { state.timelineDate = e.target.value; renderTimeline(); }
+  });
+
+  document.getElementById('timelineGrid').addEventListener('click', function (e) {
+    var freeEl = e.target.closest('[data-tl-free]');
+    if (freeEl) {
+      openBookingModal(null, {
+        date: state.timelineDate || toYmd(0),
+        time: freeEl.getAttribute('data-tl-free'),
+        specialist: freeEl.getAttribute('data-tl-spec')
+      });
+      return;
+    }
+    var bkEl = e.target.closest('[data-tl-bk]');
+    if (bkEl) {
+      var id = bkEl.getAttribute('data-tl-bk');
+      var bk = (state.data.bookings || []).find(function (x) { return x.booking_id === id; });
+      if (bk) {
+        if (bk.status !== 'Completada') openCollectModal(bk);
+        else openBookingModal(bk);
+      }
+    }
+  });
+
   document.getElementById('agendaDateFilters').addEventListener('click', function (e) {
     var b = e.target.closest('[data-af]');
     if (!b) return;
@@ -604,7 +817,9 @@
     if (!b) return;
     state.specFilter = b.getAttribute('data-sf');
     Array.prototype.forEach.call(this.querySelectorAll('.pill'), function (el) { el.classList.toggle('active', el === b); });
+    renderTodayHero();
     renderAgenda();
+    renderTimeline();
   });
 
   document.getElementById('bookingsList').addEventListener('click', function (e) {
@@ -622,6 +837,11 @@
         showToast('Cita ' + st);
         syncAll(false);
       });
+      return;
+    }
+
+    if (e.target.closest('[data-collect-bk]')) {
+      openCollectModal(booking);
       return;
     }
 
@@ -647,6 +867,33 @@
     });
   });
 
+  document.getElementById('colTotal').addEventListener('input', updateCollectPreview);
+  document.getElementById('colExtraChips').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-add]');
+    if (!btn) return;
+    var cur = Number(document.getElementById('colTotal').value) || 0;
+    document.getElementById('colTotal').value = cur + Number(btn.getAttribute('data-add'));
+    updateCollectPreview();
+  });
+  document.getElementById('confirmCollectBtn').addEventListener('click', function () {
+    var id = document.getElementById('colBkId').value;
+    var total = Number(document.getElementById('colTotal').value) || 0;
+    var notes = document.getElementById('colNotes').value;
+    apiPost({
+      action: 'adminUpdateBooking',
+      booking_id: id,
+      status: 'Completada',
+      subtotal: total,
+      notes: notes
+    }).then(function (res) {
+      if (!res || !res.ok) { showToast((res && res.message) || 'Error al cobrar'); return; }
+      closeModal('collectModal');
+      showToast('Cobro guardado y cita completada ★');
+      syncAll(false);
+    });
+  });
+
+  document.getElementById('bkServiceChecks').addEventListener('change', recalcNewBookingServices);
   document.getElementById('newBookingModalBtn').addEventListener('click', function () { openBookingModal(null); });
 
   document.getElementById('saveBookingBtn').addEventListener('click', function () {
@@ -892,6 +1139,7 @@
     if (urlParams.get('shortcut') === '1') savedRole = 'Shortcut';
 
     state.role = savedRole;
+    state.timelineDate = toYmd(0);
     document.getElementById('setupRole').value = savedRole;
     document.getElementById('blockDate').value = toYmd(0);
     document.getElementById('spendStart').value = toYmd(-7);
