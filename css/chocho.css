@@ -220,7 +220,7 @@ input[type="time"].input {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(86px + env(safe-area-inset-bottom));
   transform: translateX(-50%) translateY(16px);
   background: var(--ch-dark);
   color: #fff;
