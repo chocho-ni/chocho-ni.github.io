@@ -397,7 +397,12 @@
         if (res.config) {
           state.config = res.config;
           if (res.config.whatsapp) {
-            $footerWaLink.href = 'https://wa.me/' + res.config.whatsapp;
+            var waBase = 'https://wa.me/' + res.config.whatsapp;
+            $footerWaLink.href = waBase;
+            var $topWa = document.getElementById('topbarWaLink');
+            var $heroWa = document.getElementById('heroWaLink');
+            if ($topWa) $topWa.href = waBase;
+            if ($heroWa) $heroWa.href = waBase + '?text=' + encodeURIComponent('Hola Chocho! Quiero consultar sobre sus servicios de uñas.');
           }
           renderTransferInfo(res.config.payment_info);
           if (res.config.pixel_id) {
