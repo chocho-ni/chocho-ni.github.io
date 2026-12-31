@@ -1017,7 +1017,8 @@ function incrementServiceSales_(ss, booking) {
 
 function readSheetObjects_(sheet) {
   if (!sheet) return [];
-  var values = sheet.getDataRange().getValues();
+  // Usar getDisplayValues() evita desplazamientos de zona horaria LMT de 1899 en celdas de hora/fecha
+  var values = sheet.getDataRange().getDisplayValues();
   if (values.length < 2) return [];
   var headers = values[0].map(function (h) { return String(h).trim(); });
   var out = [];
@@ -1041,7 +1042,7 @@ function readSheetObjects_(sheet) {
 }
 
 function findRowByKey_(sheet, keyColName, keyVal) {
-  var values = sheet.getDataRange().getValues();
+  var values = sheet.getDataRange().getDisplayValues();
   if (values.length < 2) return null;
   var headers = values[0].map(function (h) { return String(h).trim(); });
   var colIdx = headers.indexOf(keyColName);
@@ -1094,16 +1095,25 @@ function normalizePhone_(raw) {
 function normDate_(val) {
   if (!val) return '';
   if (val instanceof Date) return Utilities.formatDate(val, TZ, 'yyyy-MM-dd');
-  return String(val).trim().slice(0, 10);
+  var s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  var dm = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dm) return dm[3] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[1]).slice(-2);
+  return s.slice(0, 10);
 }
 
 function normTime_(val) {
   if (!val && val !== 0) return '';
   if (val instanceof Date) return Utilities.formatDate(val, TZ, 'HH:mm');
-  var s = String(val).trim();
-  var m = s.match(/^(\d{1,2}):(\d{2})/);
+  var s = String(val).trim().toUpperCase();
+  var m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/);
   if (!m) return '';
-  return ('0' + m[1]).slice(-2) + ':' + m[2];
+  var hh = Number(m[1]);
+  var mm = m[2];
+  var ampm = m[3];
+  if (ampm === 'PM' && hh < 12) hh += 12;
+  if (ampm === 'AM' && hh === 12) hh = 0;
+  return ('0' + hh).slice(-2) + ':' + mm;
 }
 
 function normIso_(val) {

@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#652385" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Chocho!" />
+  <meta name="description" content="Agenda tu cita en Chocho Salón de Uñas. Consulta servicios y horarios disponibles en tiempo real." />
+
+  <title>Chocho! — Agenda tu cita</title>
+  <link rel="icon" type="image/png" href="./assets/brand/favicon.png" />
+  <link rel="apple-touch-icon" href="./assets/brand/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/chocho.css" />
+
+  <style>
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(250, 247, 252, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--ch-border);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      max-width: 780px;
+      margin: 0 auto;
+      gap: 12px;
+    }
+    .brand-logo {
+      height: 38px;
+      width: auto;
+      object-fit: contain;
+    }
+    .hero {
+      margin-top: 14px;
+      padding: 20px;
+      background: linear-gradient(135deg, #FFFFFF 0%, #F7ECF5 100%);
+      border: 1px solid var(--ch-border);
+      border-radius: 22px;
+      box-shadow: var(--ch-shadow);
+    }
+    .hero h1 {
+      font-size: 24px;
+      line-height: 1.2;
+      color: var(--ch-text);
+    }
+    .hero p {
+      margin: 8px 0 14px;
+      color: var(--ch-muted);
+      font-size: 14px;
+    }
+    .steps-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .step-chip {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--ch-border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--ch-text);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--ch-primary);
+      color: #fff;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 24px 0 12px;
+    }
+    .section-head h2 {
+      font-size: 19px;
+    }
+
+    .pills-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .pills-scroll::-webkit-scrollbar { display: none; }
+
+    .services-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    @media (min-width: 600px) {
+      .services-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .srv-card {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+      cursor: pointer;
+    }
+    .srv-card.selected {
+      border-color: var(--ch-primary);
+      box-shadow: 0 0 0 2px rgba(101, 35, 133, 0.18), var(--ch-shadow-sm);
+    }
+    .srv-media {
+      height: 148px;
+      background: linear-gradient(135deg, #F7ECF5 0%, #EFE2F4 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .srv-media img.photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .srv-media img.placeholder-iso {
+      height: 68px;
+      width: auto;
+      opacity: 0.72;
+    }
+    .srv-cat-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ch-primary);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+    .srv-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 8px;
+    }
+    .srv-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ch-text);
+    }
+    .srv-desc {
+      font-size: 13px;
+      color: var(--ch-muted);
+      margin: 0;
+      flex: 1;
+    }
+    .srv-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--ch-border);
+    }
+    .srv-price {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--ch-primary);
+    }
+    .srv-pick-btn {
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1.5px solid var(--ch-primary);
+      background: #fff;
+      color: var(--ch-primary);
+      cursor: pointer;
+    }
+    .srv-card.selected .srv-pick-btn {
+      background: var(--ch-primary);
+      color: #fff;
+    }
+
+    .booking-panel {
+      margin-top: 24px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .spec-btn {
+      border: 1.5px solid var(--ch-border);
+      background: var(--ch-surface);
+      border-radius: 14px;
+      padding: 11px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .spec-btn strong { display: block; font-size: 14px; }
+    .spec-btn span { font-size: 11.5px; color: var(--ch-muted); }
+    .spec-btn.active {
+      border-color: var(--ch-primary);
+      background: var(--ch-tint);
+      color: var(--ch-primary);
+    }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+      gap: 8px;
+    }
+    .slot-btn {
+      border: 1.5px solid var(--ch-border);
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .slot-btn:hover { border-color: var(--ch-secondary); }
+    .slot-btn.active {
+      background: var(--ch-primary);
+      border-color: var(--ch-primary);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(101, 35, 133, 0.22);
+    }
+
+    .summary-box {
+      background: var(--ch-bg);
+      border: 1px solid var(--ch-border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sum-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .sum-row.highlight {
+      padding-top: 8px;
+      border-top: 1px dashed var(--ch-border);
+      font-weight: 700;
+      color: var(--ch-primary);
+      font-size: 15.5px;
+    }
+
+    .transfer-box {
+      background: var(--ch-tint);
+      border: 1px solid #e4c4df;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--ch-text);
+    }
+
+    .sticky-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--ch-border);
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      box-shadow: 0 -6px 24px rgba(36, 20, 44, 0.08);
+      display: none;
+    }
+    .sticky-bar.visible { display: block; }
+    .sticky-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .success-panel {
+      margin-top: 24px;
+      overflow: hidden;
+      display: none;
+    }
+    .success-panel.visible { display: block; }
+    .success-head {
+      background: var(--ch-dark);
+      color: #fff;
+      padding: 22px 18px;
+      text-align: center;
+    }
+    .success-head img {
+      height: 44px;
+      margin: 0 auto 10px;
+    }
+    .success-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .footer {
+      margin-top: 42px;
+      background: var(--ch-dark);
+      color: rgba(255,255,255,0.85);
+      padding: 24px 16px 90px;
+    }
+    .footer-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .footer a {
+      color: var(--ch-secondary-light);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="./index.html" aria-label="Inicio Chocho">
+        <img src="./assets/brand/chocho-logo-positivo.png" alt="Chocho! Salón de Uñas" class="brand-logo" />
+      </a>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="badge badge-purple" id="liveBadge">Agenda en vivo</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="mainContainer">
+    <section class="hero">
+      <h1>Tu momento Chocho, reservado en 1 minuto</h1>
+      <p>Elige tus servicios favoritos, mira los horarios libres reales de Meybol y Bianca, y aparta tu cita con el 50% de anticipo por transferencia.</p>
+      <div class="steps-strip">
+        <div class="step-chip"><span class="step-num">1</span> Elige servicio</div>
+        <div class="step-chip"><span class="step-num">2</span> Hora en vivo</div>
+        <div class="step-chip"><span class="step-num">3</span> Envía a WhatsApp</div>
+      </div>
+    </section>
+
+    <!-- Catálogo -->
+    <section id="catalogSection">
+      <div class="section-head">
+        <h2>Servicios</h2>
+        <span class="badge badge-pink num-tabular" id="selectedCountBadge">0 seleccionados</span>
+      </div>
+
+      <div class="pills-scroll" id="categoryPills"></div>
+
+      <div class="services-grid" id="servicesGrid">
+        <div class="card" style="padding:16px;height:210px;"><div class="skeleton" style="height:100%;"></div></div>
+        <div class="card" style="padding:16px;height:210px;"><div class="skeleton" style="height:100%;"></div></div>
+      </div>
+    </section>
+
+    <!-- Reserva paso a paso -->
+    <section class="card booking-panel" id="bookingSection">
+      <div>
+        <h2 style="font-size:20px;">Reserva tu espacio</h2>
+        <p style="margin:4px 0 0;font-size:13px;color:var(--ch-muted);" id="bookingHint">Selecciona al menos un servicio arriba para calcular duración y horario.</p>
+      </div>
+
+      <!-- 1. Especialista -->
+      <div class="field">
+        <label>1. ¿Con quién te gustaría atenderte?</label>
+        <div class="spec-grid" id="specialistGrid">
+          <button type="button" class="spec-btn active" data-spec="Cualquiera">
+            <strong>Cualquiera</strong>
+            <span>Más horarios</span>
+          </button>
+          <button type="button" class="spec-btn" data-spec="Meybol">
+            <strong>Meybol</strong>
+            <span>Especialista</span>
+          </button>
+          <button type="button" class="spec-btn" data-spec="Bianca">
+            <strong>Bianca</strong>
+            <span>Especialista</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Fecha y horarios -->
+      <div class="field">
+        <label for="dateInput">2. Elige la fecha</label>
+        <div class="pills-scroll" id="quickDates"></div>
+        <input type="date" id="dateInput" class="input num-tabular" />
+      </div>
+
+      <div class="field">
+        <label>3. Horarios disponibles en vivo <span id="slotMeta" style="font-weight:500;color:var(--ch-muted);"></span></label>
+        <div id="slotsContainer">
+          <div class="slots-grid" id="slotsGrid"></div>
+        </div>
+      </div>
+
+      <!-- 3. Datos clienta -->
+      <div class="field">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <label for="clientName">4. Tus datos (sin correo obligatorio)</label>
+          <span id="savedProfileBadge" class="badge badge-success" style="display:none;cursor:pointer;" title="Guardado en tu navegador">Recordado ✓</span>
+        </div>
+        <input type="text" id="clientName" class="input" placeholder="Tu nombre completo" autocomplete="name" />
+        <input type="tel" id="clientPhone" class="input num-tabular" placeholder="Tu WhatsApp (ej. 8888 8888)" autocomplete="tel" />
+        <textarea id="clientNotes" class="textarea" rows="2" placeholder="Opcional: tono, largo o referencia de diseño que te gustaría"></textarea>
+      </div>
+
+      <!-- 4. Resumen y anticipo 50% -->
+      <div class="summary-box" id="summaryBox">
+        <div class="sum-row">
+          <span>Servicios</span>
+          <strong id="sumServices" style="text-align:right;">Ninguno aún</strong>
+        </div>
+        <div class="sum-row">
+          <span>Duración estimada</span>
+          <strong id="sumDuration" class="num-tabular">0 min</strong>
+        </div>
+        <div class="sum-row">
+          <span>Fecha y hora</span>
+          <strong id="sumDateTime" class="num-tabular">Por elegir</strong>
+        </div>
+        <div class="sum-row">
+          <span>Subtotal estimado</span>
+          <strong id="sumSubtotal" class="num-tabular">C$ 0</strong>
+        </div>
+        <div class="sum-row highlight">
+          <span>Anticipo requerido (50%)</span>
+          <span id="sumAdvance" class="num-tabular">C$ 0</span>
+        </div>
+        <div class="sum-row" style="font-size:12.5px;color:var(--ch-muted);">
+          <span>Saldo restante al finalizar en salón (50%)</span>
+          <span id="sumRemaining" class="num-tabular">C$ 0</span>
+        </div>
+      </div>
+
+      <div class="transfer-box" id="transferBox">
+        <strong>Pago del 50% por transferencia bancaria:</strong>
+        <div id="transferDetails" style="margin-top:4px;color:var(--ch-muted);">
+          Al enviar tu solicitud te compartiremos los datos de cuenta por WhatsApp para que envíes tu comprobante y confirmemos tu espacio.
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="submitBookingBtn" style="width:100%;font-size:16px;">
+        Reservar cita y enviar por WhatsApp
+      </button>
+    </section>
+
+    <!-- Confirmación -->
+    <section class="card success-panel" id="successPanel">
+      <div class="success-head">
+        <img src="./assets/brand/chocho-logo-negativo.png" alt="Chocho!" />
+        <h2 style="font-size:22px;color:#fff;">¡Solicitud registrada!</h2>
+        <p style="margin:4px 0 0;font-size:13.5px;color:rgba(255,255,255,0.82);" id="successSub">
+          Envía tu mensaje por WhatsApp para coordinar el anticipo del 50% y confirmar tu cita.
+        </p>
+      </div>
+      <div class="success-body">
+        <div class="summary-box" id="successSummary"></div>
+        <a id="waConfirmBtn" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener" style="width:100%;font-size:16px;">
+          Enviar comprobante por WhatsApp
+        </a>
+        <button type="button" class="btn btn-outline" id="newBookingBtn" style="width:100%;">
+          Hacer otra reserva
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <div class="sticky-bar" id="stickyBar">
+    <div class="sticky-inner">
+      <div>
+        <div style="font-weight:700;font-size:14px;" id="stickyTitle">0 servicios</div>
+        <div style="font-size:12.5px;color:var(--ch-muted);" class="num-tabular" id="stickyMeta">0 min · C$ 0</div>
+      </div>
+      <button type="button" class="btn btn-primary" id="stickyGoBtn" style="padding:10px 16px;font-size:14px;">
+        Elegir horario →
+      </button>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="./assets/brand/chocho-isotipo-negativo.png" alt="Chocho" style="height:36px;width:auto;" />
+        <div>
+          <strong style="color:#fff;display:block;">Chocho! Salón de Uñas</strong>
+          <span style="font-size:12.5px;opacity:0.8;">Agenda directa sin comisiones</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center;">
+        <a id="footerWaLink" href="https://wa.me/505866611440" target="_blank" rel="noopener">WhatsApp</a>
+        <a href="./admin.html">Acceso equipo →</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/client.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
