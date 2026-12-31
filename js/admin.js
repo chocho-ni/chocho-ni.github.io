@@ -493,18 +493,36 @@
     }
   }
 
-  function recalcNewBookingServices() {
-    var checked = Array.prototype.slice.call(document.querySelectorAll('#bkServiceChecks input:checked')).map(function (c) { return c.value; });
+  function renderServiceCheckboxes(containerId, selectedCsv) {
+    var selected = String(selectedCsv || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var activeSrvs = (state.data.services || []).filter(function (s) {
+      return s.availability !== 'discontinued' || selected.indexOf(s.id) !== -1;
+    });
+    document.getElementById(containerId).innerHTML = activeSrvs.map(function (s) {
+      var chk = selected.indexOf(s.id) !== -1 ? 'checked' : '';
+      return '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;"><input type="checkbox" value="' + escapeHtml(s.id) + '" ' + chk + ' /> <span>' + escapeHtml(s.title) + ' (' + escapeHtml(money(s.price)) + ')</span></label>';
+    }).join('');
+  }
+
+  function getCheckedServiceStats(containerId) {
+    var checked = Array.prototype.slice.call(document.querySelectorAll('#' + containerId + ' input:checked')).map(function (c) { return c.value; });
     var sumPrice = 0;
     var sumDur = 0;
+    var titles = [];
     checked.forEach(function (id) {
       var s = (state.data.services || []).find(function (x) { return x.id === id; });
       if (!s) return;
       sumPrice += Number(s.price) || 0;
       sumDur += (Number(s.duration_min) > 0 ? Number(s.duration_min) : 60);
+      titles.push(s.title);
     });
-    document.getElementById('bkSubtotal').value = sumPrice;
-    document.getElementById('bkDuration').value = sumDur || 60;
+    return { ids: checked, sumPrice: sumPrice, sumDur: sumDur, summary: titles.join(' + ') };
+  }
+
+  function recalcNewBookingServices() {
+    var st = getCheckedServiceStats('bkServiceChecks');
+    document.getElementById('bkSubtotal').value = st.sumPrice;
+    document.getElementById('bkDuration').value = st.sumDur || 60;
   }
 
   function updateBookingModalSlotHints() {
@@ -568,6 +586,7 @@
       $meta.innerHTML = '<strong>' + escapeHtml(existing.customer_name) + '</strong> (' + escapeHtml(existing.phone) + ')<br/>' +
                         'Pedido recibido: <strong>' + escapeHtml(formatOrderTime(existing.created_at)) + '</strong> · Origen: ' + escapeHtml(existing.origen);
       $newFields.style.display = 'none';
+      renderServiceCheckboxes('bkServiceChecks', existing.service_ids);
       document.getElementById('bkSpec').value = (existing.specialist === 'Bianca' || existing.specialist === 'Meybol' || existing.specialist === 'Por asignar') ? existing.specialist : 'Por asignar';
       $status.value = existing.status;
       document.getElementById('bkDate').value = existing.date;
@@ -580,6 +599,7 @@
       document.getElementById('bkEditId').value = '';
       $meta.style.display = 'none';
       $newFields.style.display = '';
+      renderServiceCheckboxes('bkServiceChecks', '');
       document.getElementById('bkName').value = '';
       document.getElementById('bkPhone').value = '';
       document.getElementById('bkDate').value = (preset && preset.date) || toYmd(0);
@@ -589,11 +609,6 @@
       document.getElementById('bkNotes').value = '';
       $status.value = 'Confirmada';
       document.getElementById('bkSpec').value = (preset && preset.specialist) || (state.role === 'Admin_Prima' ? 'Bianca' : 'Meybol');
-
-      var activeSrvs = (state.data.services || []).filter(function (s) { return s.availability !== 'discontinued'; });
-      document.getElementById('bkServiceChecks').innerHTML = activeSrvs.map(function (s) {
-        return '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;"><input type="checkbox" value="' + escapeHtml(s.id) + '" /> <span>' + escapeHtml(s.title) + ' (' + escapeHtml(money(s.price)) + ')</span></label>';
-      }).join('');
     }
     updateBookingModalSlotHints();
     openModal('bookingModal');
@@ -604,6 +619,7 @@
     document.getElementById('colBkSummary').innerHTML =
       '<strong>' + escapeHtml(b.customer_name) + '</strong> · ' + escapeHtml(b.specialist) + '<br/>' +
       '<span style="color:var(--ch-muted);">' + escapeHtml(b.services_summary) + '</span>';
+    renderServiceCheckboxes('colServiceChecks', b.service_ids);
     document.getElementById('colTotal').value = Number(b.subtotal) || 0;
     document.getElementById('colNotes').value = b.notes || '';
     var advPaid = (b.status === 'Confirmada' || b.status === 'En atención') ? (Number(b.advance_required) || 0) : 0;
@@ -1123,6 +1139,11 @@
     });
   });
 
+  document.getElementById('colServiceChecks').addEventListener('change', function () {
+    var st = getCheckedServiceStats('colServiceChecks');
+    document.getElementById('colTotal').value = st.sumPrice;
+    updateCollectPreview();
+  });
   document.getElementById('colTotal').addEventListener('input', updateCollectPreview);
   document.getElementById('colExtraChips').addEventListener('click', function (e) {
     var btn = e.target.closest('[data-add]');
@@ -1135,13 +1156,19 @@
     var id = document.getElementById('colBkId').value;
     var total = Number(document.getElementById('colTotal').value) || 0;
     var notes = document.getElementById('colNotes').value;
-    apiPost({
+    var st = getCheckedServiceStats('colServiceChecks');
+    var payload = {
       action: 'adminUpdateBooking',
       booking_id: id,
       status: 'Completada',
       subtotal: total,
       notes: notes
-    }).then(function (res) {
+    };
+    if (st.ids.length) {
+      payload.service_ids = st.ids;
+      payload.services_summary = st.summary;
+    }
+    apiPost(payload).then(function (res) {
       if (!res || !res.ok) { showToast((res && res.message) || 'Error al cobrar'); return; }
       closeModal('collectModal');
       showToast('Cobro guardado y cita completada ★');
@@ -1175,7 +1202,8 @@
     var notes = document.getElementById('bkNotes').value;
 
     if (editId) {
-      apiPost({
+      var editSrvs = getCheckedServiceStats('bkServiceChecks');
+      var editPayload = {
         action: 'adminUpdateBooking',
         booking_id: editId,
         specialist: spec,
@@ -1185,7 +1213,12 @@
         subtotal: sub,
         total_duration_min: dur,
         notes: notes
-      }).then(function (res) {
+      };
+      if (editSrvs.ids.length) {
+        editPayload.service_ids = editSrvs.ids;
+        editPayload.services_summary = editSrvs.summary;
+      }
+      apiPost(editPayload).then(function (res) {
         if (!res || !res.ok) { showToast((res && res.message) || 'Error al guardar'); return; }
         closeModal('bookingModal');
         showToast('Cita actualizada');

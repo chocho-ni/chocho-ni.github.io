@@ -709,10 +709,10 @@
       <div id="bkNewFields">
         <div class="field" style="margin-bottom:10px;"><label>Nombre clienta</label><input type="text" id="bkName" class="input" placeholder="Nombre y apellido" /></div>
         <div class="field" style="margin-bottom:10px;"><label>WhatsApp</label><input type="tel" id="bkPhone" class="input num-tabular" placeholder="Ej. 88888888" /></div>
-        <div class="field" style="margin-bottom:6px;">
-          <label>Servicios (calcula precio y duración automático)</label>
-          <div id="bkServiceChecks" style="max-height:136px;overflow-y:auto;border:1.5px solid var(--ch-border);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;"></div>
-        </div>
+      </div>
+      <div class="field">
+        <label>Servicios (calcula precio y duración automático)</label>
+        <div id="bkServiceChecks" style="max-height:136px;overflow-y:auto;border:1.5px solid var(--ch-border);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;"></div>
       </div>
       <div class="grid-2-tight">
         <div class="field">
@@ -755,6 +755,10 @@
       </div>
       <input type="hidden" id="colBkId" />
       <div style="background:var(--ch-bg);border:1px solid var(--ch-border);border-radius:12px;padding:10px 12px;font-size:13px;" id="colBkSummary"></div>
+      <div class="field">
+        <label>Servicios realizados (puedes cambiar o agregar)</label>
+        <div id="colServiceChecks" style="max-height:130px;overflow-y:auto;border:1.5px solid var(--ch-border);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
       <div class="field">
         <label for="colTotal">Total final cobrado (C$)</label>
         <input type="number" id="colTotal" class="input num-tabular" min="0" step="10" style="font-size:20px;font-weight:700;color:var(--ch-primary);" />

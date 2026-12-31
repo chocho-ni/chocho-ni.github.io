@@ -586,6 +586,23 @@ function handleAdminUpdateBooking_(payload) {
     if (payload.addons_summary !== undefined) {
       updated.addons_summary = String(payload.addons_summary);
     }
+    if (payload.service_ids !== undefined) {
+      var updIds = Array.isArray(payload.service_ids)
+        ? payload.service_ids.map(function (x) { return String(x).trim(); }).filter(Boolean)
+        : String(payload.service_ids || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      updated.service_ids = updIds.join(',');
+      if (payload.services_summary !== undefined && String(payload.services_summary).trim()) {
+        updated.services_summary = String(payload.services_summary).trim();
+      } else if (updIds.length) {
+        var srvRows = readSheetObjects_(ss.getSheetByName('Servicios'));
+        var srvTitleMap = {};
+        srvRows.forEach(function (s) { srvTitleMap[String(s.id)] = s.title; });
+        var builtTitles = updIds.map(function (sid) { return srvTitleMap[sid]; }).filter(Boolean);
+        if (builtTitles.length) updated.services_summary = builtTitles.join(' + ');
+      }
+    } else if (payload.services_summary !== undefined && String(payload.services_summary).trim()) {
+      updated.services_summary = String(payload.services_summary).trim();
+    }
 
     // Preservar strings en fecha/hora/teléfono al actualizar
     updated.phone = "'" + normalizePhone_(updated.phone);
