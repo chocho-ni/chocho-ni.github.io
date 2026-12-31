@@ -115,6 +115,13 @@ function doPost(e) {
 // SEGURIDAD Y CONFIGURACIÓN
 // ============================================================================
 
+function autorizarPermisos() {
+  var ss = getSpreadsheet_();
+  var folder = getServiciosFolder_();
+  Logger.log('OK Sheet: ' + ss.getName() + ' | Folder: ' + folder.getName());
+  return { ok: true, sheet: ss.getName(), folder: folder.getName() };
+}
+
 function getExpectedToken_() {
   var raw = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
   return raw ? String(raw).trim() : '';
